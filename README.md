@@ -1,0 +1,54 @@
+# qparse-mobile
+
+Turn your own two-column exam PDFs into interactive, resettable quizzes. Fully on-device, fully offline.
+
+> Status: early development (Phase 1: repo and specs).
+
+## What it does
+
+Import a digital exam PDF from your phone. qparse-mobile splits the two-column layout into
+questions, matches them with the answer key, and lets you solve them one by one with instant
+feedback. Reset and retry as often as you like; your history stays.
+
+- Focus mode (one question) and List mode
+- Instant correct/incorrect feedback
+- History-preserving reset
+- Quick in-app fix when a question is parsed wrong
+
+## How it works
+
+```
++-----------+     +-------------------+     +----------------+     +--------+     +------------------+
+| Local PDF | --> | Offline Extractor | --> | Pure TS Parser | --> | SQLite | --> | Interactive Quiz |
+| (device)  |     | (pdf.js, coords)  |     | (Vitest-tested)|     | (local)|     | (Expo / RN)      |
++-----------+     +-------------------+     +----------------+     +--------+     +------------------+
+```
+
+The parser core (`src/core/parser`) has no React Native or Expo dependency, so it is
+unit-tested in isolation with synthetic data.
+
+## Privacy & Copyright
+
+- Your files never leave your device. No server, no account, no analytics.
+- The app ships with no exam content. You import only files you already own.
+- This repository contains no real exam PDFs or questions; tests use synthetic data only.
+
+## Tech Stack
+
+React Native (Expo), TypeScript, `expo-sqlite`, pure-TypeScript parser, offline `pdf.js`, Vitest.
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Repo & Specs | In progress |
+| 2 | Pure-TS Parser + Synthetic Tests | Planned |
+| 3 | Expo Skeleton + SQLite | Planned |
+| 4 | Offline PDF Bridge + Quiz UI | Planned |
+| 5 | Polish & Release Prep | Planned |
+
+See [docs/SPEC.md](docs/SPEC.md) for the full specification and non-goals.
+
+## License
+
+To be decided. All rights reserved until a license is added.

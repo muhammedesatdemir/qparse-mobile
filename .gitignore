@@ -1,0 +1,70 @@
+# --- Dependencies ---
+node_modules/
+.pnpm-store/
+
+# --- Expo / React Native ---
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+android/
+ios/
+*.orig.*
+.metro-health-check*
+.metro-cache/
+
+# --- Native build artifacts ---
+*.apk
+*.aab
+*.ipa
+*.hprof
+.gradle/
+build/
+Pods/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+DerivedData/
+
+# --- TypeScript / tooling ---
+*.tsbuildinfo
+coverage/
+.eslintcache
+.vitest-cache/
+
+# --- Logs ---
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Editors / IDEs ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# --- Security shield: secrets & signing material ---
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+.claude/settings.local.json
+
+# --- Copyright shield: no real exam PDFs, ever ---
+*.pdf
+!tests/fixtures/synthetic/*.pdf
