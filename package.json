@@ -6,6 +6,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
+    "postinstall": "node scripts/build-pdf-bridge.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -18,15 +19,19 @@
   "dependencies": {
     "expo": "^58.1.1",
     "expo-constants": "~58.0.16",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.16",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.34",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1"
+    "react-native-screens": "~4.30.1",
+    "react-native-webview": "14.0.1"
   },
   "main": "expo-router/entry"
 }

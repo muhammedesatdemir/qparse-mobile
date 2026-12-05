@@ -21,7 +21,9 @@ Three layers. Dependencies point downward only.
    - MUST NOT import `react`, `react-native`, `expo-*`, `pdf.js`, or Node APIs.
    - Must run unchanged under Vitest.
 
-The PDF extractor (`src/extractor/`) is a thin bridge: PDF in, coordinate items out.
+The PDF extractor (`src/pdf/`) is a thin bridge: PDF in, coordinate items out.
+`pdf.js` runs inside a hidden WebView from an inline page: no CDN, no network, no web worker.
+`src/pdf/generated/` is built from `pdfjs-dist` by `npm install` (postinstall); never edit or commit it.
 
 ## Commands
 

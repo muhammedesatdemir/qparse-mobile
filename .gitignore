@@ -68,3 +68,6 @@ GoogleService-Info.plist
 # --- Copyright shield: no real exam PDFs, ever ---
 *.pdf
 !tests/fixtures/synthetic/*.pdf
+
+# --- Generated (derived from pdfjs-dist by scripts/build-pdf-bridge.mjs) ---
+src/pdf/generated/
