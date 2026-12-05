@@ -1,12 +1,12 @@
-# qparse-mobile
+# QSlice
 
 Turn your own two-column exam PDFs into interactive, resettable quizzes. Fully on-device, fully offline.
 
-> Status: early development (Phase 1: repo and specs).
+> Status: early development (Phase 2: pure-TS parser core).
 
 ## What it does
 
-Import a digital exam PDF from your phone. qparse-mobile splits the two-column layout into
+Import a digital exam PDF from your phone. QSlice splits the two-column layout into
 questions, matches them with the answer key, and lets you solve them one by one with instant
 feedback. Reset and retry as often as you like; your history stays.
 
@@ -41,8 +41,8 @@ React Native (Expo), TypeScript, `expo-sqlite`, pure-TypeScript parser, offline 
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Repo & Specs | In progress |
-| 2 | Pure-TS Parser + Synthetic Tests | Planned |
+| 1 | Repo & Specs | Done |
+| 2 | Pure-TS Parser + Synthetic Tests | In progress |
 | 3 | Expo Skeleton + SQLite | Planned |
 | 4 | Offline PDF Bridge + Quiz UI | Planned |
 | 5 | Polish & Release Prep | Planned |

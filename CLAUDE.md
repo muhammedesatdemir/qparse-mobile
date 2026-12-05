@@ -1,8 +1,8 @@
-# CLAUDE.md
+# CLAUDE.md (QSlice)
 
 ## Project
 
-qparse-mobile turns a user's own two-column digital exam PDF into an interactive,
+QSlice turns a user's own two-column digital exam PDF into an interactive,
 resettable quiz. Everything runs on-device: 100% offline, $0 server cost.
 
 Stack: React Native (Expo) + TypeScript, `expo-sqlite`, a pure-TS parser core,
@@ -22,6 +22,10 @@ Three layers. Dependencies point downward only.
    - Must run unchanged under Vitest.
 
 The PDF extractor (`src/extractor/`) is a thin bridge: PDF in, coordinate items out.
+
+## Commands
+
+- `npm test` (Vitest), `npm run typecheck` (tsc). Both must pass before finishing a task.
 
 ## Git Rules
 

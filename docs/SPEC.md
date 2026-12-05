@@ -1,4 +1,4 @@
-# qparse-mobile Specification (v1)
+# QSlice Specification (v1)
 
 ## 1. Problem & Solution
 
