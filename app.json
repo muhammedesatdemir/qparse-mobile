@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "QSlice",
+    "slug": "qslice",
+    "scheme": "qslice",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.qslice.app"
+    },
+    "android": {
+      "package": "com.qslice.app"
+    },
+    "plugins": ["expo-router", "expo-sqlite"]
+  }
+}

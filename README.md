@@ -2,7 +2,7 @@
 
 Turn your own two-column exam PDFs into interactive, resettable quizzes. Fully on-device, fully offline.
 
-> Status: early development (Phase 2: pure-TS parser core).
+> Status: early development (Phase 3: Expo skeleton and SQLite storage).
 
 ## What it does
 
@@ -42,8 +42,8 @@ React Native (Expo), TypeScript, `expo-sqlite`, pure-TypeScript parser, offline 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Repo & Specs | Done |
-| 2 | Pure-TS Parser + Synthetic Tests | In progress |
-| 3 | Expo Skeleton + SQLite | Planned |
+| 2 | Pure-TS Parser + Synthetic Tests | Done |
+| 3 | Expo Skeleton + SQLite | In progress |
 | 4 | Offline PDF Bridge + Quiz UI | Planned |
 | 5 | Polish & Release Prep | Planned |
 

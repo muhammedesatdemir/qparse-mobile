@@ -1,0 +1,62 @@
+import type { DatabaseClient } from './client';
+
+/** Ordered schema steps. Entry `i` upgrades `user_version` from `i` to `i + 1`. */
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE decks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    question_count INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    options TEXT NOT NULL,
+    correct_option TEXT CHECK (correct_option IN ('A','B','C','D','E')),
+    is_cancelled INTEGER NOT NULL DEFAULT 0,
+    edited INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (deck_id, number)
+  );
+
+  CREATE TABLE attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL CHECK (mode IN ('focus','list')),
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+  );
+
+  CREATE TABLE attempt_answers (
+    attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+    question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    selected_option TEXT NOT NULL CHECK (selected_option IN ('A','B','C','D','E')),
+    is_correct INTEGER NOT NULL,
+    answered_at TEXT NOT NULL,
+    PRIMARY KEY (attempt_id, question_id)
+  );
+
+  CREATE INDEX idx_attempts_deck ON attempts(deck_id);
+  CREATE INDEX idx_attempt_answers_question ON attempt_answers(question_id);
+  `,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/** Brings the database to the latest schema. Safe to call on every launch. */
+export async function migrate(db: DatabaseClient): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  const current = row?.user_version ?? 0;
+  if (current >= SCHEMA_VERSION) return;
+
+  await db.withTransactionAsync(async () => {
+    for (let version = current; version < SCHEMA_VERSION; version++) {
+      await db.execAsync(MIGRATIONS[version] ?? '');
+      await db.execAsync(`PRAGMA user_version = ${version + 1}`);
+    }
+  });
+}

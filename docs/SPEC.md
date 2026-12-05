@@ -41,24 +41,32 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 7. **In-app quick fix:** edit a question's text, options, or correct answer when the
    parser got it wrong.
 
-## 4. Non-Goals (not in v1)
+## 4. Non-Goals & Post-MVP
+
+> **Strict v1 Lock:** Do not add unused tables, placeholder columns, or speculative abstractions for post-MVP items during v1.
+
+**Not in v1:**
 
 - Cloud backend, authentication, or sync.
-- OCR fallback for scanned PDFs (planned v2).
-- Image / table cropping and rendering (planned v2).
+- OCR fallback for scanned PDFs.
+- Image / table cropping and rendering.
 - Social or sharing features, bundled or downloadable exam content.
+
+**Post-MVP (planned, not built):**
+- **v1.1:** Wrong Answers Pool: cross-deck retry of missed questions, derived from existing `attempt_answers` without schema bloat.
+- **v2:** Visual Question Cropping (tables, figures, formulas) and On-Device OCR Fallback (scanned PDFs).
 
 ## 5. SQLite Data Model (summary)
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `decks` | One imported PDF | `id`, `title`, `created_at`, `question_count` |
-| `questions` | Parsed question | `id`, `deck_id`, `number`, `text`, `options` (JSON `A-E`), `correct_option`, `edited` |
-| `attempts` | One run through a deck | `id`, `deck_id`, `started_at`, `finished_at` |
+| `decks` | One imported PDF | `id`, `title`, `source_name`, `question_count`, `created_at` |
+| `questions` | Parsed question | `id`, `deck_id`, `number`, `text`, `options` (JSON `A-E`), `correct_option`, `is_cancelled`, `edited` |
+| `attempts` | One run through a deck | `id`, `deck_id`, `mode` (`focus`/`list`), `started_at`, `finished_at` |
 | `attempt_answers` | User's answer per question | `attempt_id`, `question_id`, `selected_option`, `is_correct`, `answered_at` |
 
 Relations: `decks 1-N questions`, `decks 1-N attempts`, `attempts 1-N attempt_answers`.
-Reset = insert a new `attempts` row; old rows are never deleted. The PDF itself is not stored.
+Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all its rows. Reset = insert a new `attempts` row; old rows are never deleted. The PDF itself is not stored.
 
 ## 6. Roadmap
 

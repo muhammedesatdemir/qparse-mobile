@@ -1,0 +1,152 @@
+import type { OptionLabel, ParsedExam, ParsedOption } from '../core/parser/types';
+import type { DatabaseClient } from './client';
+
+export interface Deck {
+  id: number;
+  title: string;
+  sourceName: string;
+  questionCount: number;
+  createdAt: string;
+}
+
+export interface StoredQuestion {
+  id: number;
+  deckId: number;
+  number: number;
+  text: string;
+  options: ParsedOption[];
+  correctOption: OptionLabel | null;
+  isCancelled: boolean;
+  /** True once the user has corrected this question in the app. */
+  edited: boolean;
+}
+
+export interface QuestionPatch {
+  text?: string;
+  options?: ParsedOption[];
+  correctOption?: OptionLabel | null;
+}
+
+interface DeckRow {
+  id: number;
+  title: string;
+  source_name: string;
+  question_count: number;
+  created_at: string;
+}
+
+interface QuestionRow {
+  id: number;
+  deck_id: number;
+  number: number;
+  text: string;
+  options: string;
+  correct_option: OptionLabel | null;
+  is_cancelled: number;
+  edited: number;
+}
+
+const toDeck = (row: DeckRow): Deck => ({
+  id: row.id,
+  title: row.title,
+  sourceName: row.source_name,
+  questionCount: row.question_count,
+  createdAt: row.created_at,
+});
+
+const toQuestion = (row: QuestionRow): StoredQuestion => ({
+  id: row.id,
+  deckId: row.deck_id,
+  number: row.number,
+  text: row.text,
+  options: JSON.parse(row.options) as ParsedOption[],
+  correctOption: row.correct_option,
+  isCancelled: row.is_cancelled === 1,
+  edited: row.edited === 1,
+});
+
+/** Stores a parsed exam as a new deck in one transaction. Returns the deck id. */
+export async function saveParsedExam(
+  db: DatabaseClient,
+  exam: ParsedExam,
+  sourceName: string,
+): Promise<number> {
+  if (exam.questions.length === 0) throw new Error('Cannot save an exam without questions.');
+
+  let deckId = 0;
+  await db.withTransactionAsync(async () => {
+    const deck = await db.runAsync(
+      'INSERT INTO decks (title, source_name, question_count, created_at) VALUES (?, ?, ?, ?)',
+      exam.title ?? sourceName,
+      sourceName,
+      exam.questions.length,
+      new Date().toISOString(),
+    );
+    deckId = deck.lastInsertRowId;
+
+    for (const q of exam.questions) {
+      await db.runAsync(
+        'INSERT INTO questions (deck_id, number, text, options, correct_option, is_cancelled) VALUES (?, ?, ?, ?, ?, ?)',
+        deckId,
+        q.number,
+        q.text,
+        JSON.stringify(q.options),
+        q.correctOption,
+        q.isCancelled ? 1 : 0,
+      );
+    }
+  });
+  return deckId;
+}
+
+export async function listDecks(db: DatabaseClient): Promise<Deck[]> {
+  const rows = await db.getAllAsync<DeckRow>('SELECT * FROM decks ORDER BY created_at DESC, id DESC');
+  return rows.map(toDeck);
+}
+
+export async function getDeckWithQuestions(
+  db: DatabaseClient,
+  deckId: number,
+): Promise<{ deck: Deck; questions: StoredQuestion[] } | null> {
+  const deck = await db.getFirstAsync<DeckRow>('SELECT * FROM decks WHERE id = ?', deckId);
+  if (!deck) return null;
+  const rows = await db.getAllAsync<QuestionRow>(
+    'SELECT * FROM questions WHERE deck_id = ? ORDER BY number',
+    deckId,
+  );
+  return { deck: toDeck(deck), questions: rows.map(toQuestion) };
+}
+
+/** Deletes a deck; questions, attempts and answers go with it (ON DELETE CASCADE). */
+export async function deleteDeck(db: DatabaseClient, deckId: number): Promise<void> {
+  await db.runAsync('DELETE FROM decks WHERE id = ?', deckId);
+}
+
+/**
+ * Applies a user correction to one question and marks it `edited`.
+ * Past attempts keep the verdicts they recorded at the time.
+ */
+export async function updateQuestion(
+  db: DatabaseClient,
+  questionId: number,
+  patch: QuestionPatch,
+): Promise<void> {
+  const row = await db.getFirstAsync<QuestionRow>('SELECT * FROM questions WHERE id = ?', questionId);
+  if (!row) throw new Error(`Question ${questionId} not found.`);
+
+  const current = toQuestion(row);
+  const text = patch.text ?? current.text;
+  const options = patch.options ?? current.options;
+  const correctOption = patch.correctOption === undefined ? current.correctOption : patch.correctOption;
+
+  if (correctOption !== null && !options.some((option) => option.label === correctOption)) {
+    throw new Error(`Correct option ${correctOption} is not among the question's options.`);
+  }
+  await db.runAsync(
+    'UPDATE questions SET text = ?, options = ?, correct_option = ?, edited = 1 WHERE id = ?',
+    text,
+    JSON.stringify(options),
+    correctOption,
+    questionId,
+  );
+}

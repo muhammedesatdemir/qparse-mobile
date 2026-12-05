@@ -1,0 +1,184 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { parseExam } from '../../src/core/parser';
+// Import modules directly: the barrel pulls in `expo-sqlite`, which needs React Native.
+import { finishAttempt, getAttemptSummary, listAttempts, recordAnswer, startAttempt } from '../../src/storage/attempts';
+import type { DatabaseClient } from '../../src/storage/client';
+import {
+  deleteDeck,
+  getDeckWithQuestions,
+  listDecks,
+  saveParsedExam,
+  updateQuestion,
+} from '../../src/storage/decks';
+import { SCHEMA_VERSION, migrate } from '../../src/storage/migrations';
+import { standardExamPages } from '../parser/builders';
+import { createMemoryClient } from './memoryClient';
+
+let db: DatabaseClient;
+
+beforeEach(async () => {
+  db = createMemoryClient();
+  await migrate(db);
+});
+
+/** Saves the synthetic 9-question exam (Q4 cancelled). */
+async function saveStandardDeck(): Promise<number> {
+  return saveParsedExam(db, parseExam(standardExamPages()), 'sample.pdf');
+}
+
+describe('migrate', () => {
+  it('is idempotent and sets user_version', async () => {
+    await saveStandardDeck();
+    await migrate(db);
+    await migrate(db);
+    const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    expect(row?.user_version).toBe(SCHEMA_VERSION);
+    expect(await listDecks(db)).toHaveLength(1); // data survives repeated migrations
+  });
+});
+
+describe('decks', () => {
+  it('saves a parsed exam and reads it back', async () => {
+    const deckId = await saveStandardDeck();
+    const result = await getDeckWithQuestions(db, deckId);
+
+    expect(result?.deck).toMatchObject({ title: 'Sample Practice Exam', sourceName: 'sample.pdf', questionCount: 9 });
+    expect(result?.questions.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(result?.questions[0]).toMatchObject({ text: 'Sample stem for question 1?', correctOption: 'A', edited: false });
+    expect(result?.questions[0]?.options).toHaveLength(5);
+    expect(result?.questions[3]).toMatchObject({ isCancelled: true, correctOption: null });
+    expect(result?.questions[8]?.correctOption).toBe('C'); // footnote override survived
+    expect((await listDecks(db)).map((d) => d.id)).toEqual([deckId]);
+  });
+
+  it('falls back to the source name when the exam has no title', async () => {
+    const exam = parseExam(standardExamPages());
+    await saveParsedExam(db, { ...exam, title: null }, 'untitled.pdf');
+    expect((await listDecks(db))[0]?.title).toBe('untitled.pdf');
+  });
+
+  it('rejects an exam without questions and leaves nothing behind', async () => {
+    const exam = parseExam([]);
+    await expect(saveParsedExam(db, exam, 'empty.pdf')).rejects.toThrow(/without questions/);
+    expect(await listDecks(db)).toEqual([]);
+  });
+
+  it('returns null for an unknown deck', async () => {
+    expect(await getDeckWithQuestions(db, 999)).toBeNull();
+  });
+});
+
+describe('attempts', () => {
+  it('records answers with instant verdicts and summarizes them', async () => {
+    const deckId = await saveStandardDeck();
+    const { questions } = (await getDeckWithQuestions(db, deckId))!;
+    const attemptId = await startAttempt(db, deckId, 'focus');
+
+    expect(await recordAnswer(db, attemptId, questions[0]!.id, 'A')).toBe(true);
+    expect(await recordAnswer(db, attemptId, questions[1]!.id, 'E')).toBe(false);
+    await finishAttempt(db, attemptId);
+
+    // 9 questions minus the cancelled one.
+    expect(await getAttemptSummary(db, attemptId)).toEqual({
+      attemptId,
+      total: 8,
+      answered: 2,
+      correct: 1,
+      incorrect: 1,
+    });
+    expect((await listAttempts(db, deckId))[0]?.finishedAt).not.toBeNull();
+  });
+
+  it('replaces an answer for the same question instead of duplicating it', async () => {
+    const deckId = await saveStandardDeck();
+    const { questions } = (await getDeckWithQuestions(db, deckId))!;
+    const attemptId = await startAttempt(db, deckId, 'list');
+
+    await recordAnswer(db, attemptId, questions[0]!.id, 'B');
+    await recordAnswer(db, attemptId, questions[0]!.id, 'A');
+    expect(await getAttemptSummary(db, attemptId)).toMatchObject({ answered: 1, correct: 1 });
+  });
+
+  it('resets by starting a new attempt and keeps earlier ones intact', async () => {
+    const deckId = await saveStandardDeck();
+    const { questions } = (await getDeckWithQuestions(db, deckId))!;
+
+    const first = await startAttempt(db, deckId, 'focus');
+    await recordAnswer(db, first, questions[0]!.id, 'A');
+    await finishAttempt(db, first);
+
+    const second = await startAttempt(db, deckId, 'list');
+    expect(await getAttemptSummary(db, second)).toMatchObject({ answered: 0, correct: 0 });
+    expect(await getAttemptSummary(db, first)).toMatchObject({ answered: 1, correct: 1 });
+    expect((await listAttempts(db, deckId)).map((a) => a.id)).toEqual([second, first]);
+  });
+
+  it('rejects an answer for a question from another deck', async () => {
+    const deckA = await saveStandardDeck();
+    const deckB = await saveStandardDeck();
+    const questionInB = (await getDeckWithQuestions(db, deckB))!.questions[0]!;
+    const attemptInA = await startAttempt(db, deckA, 'focus');
+    await expect(recordAnswer(db, attemptInA, questionInB.id, 'A')).rejects.toThrow(/does not belong/);
+  });
+});
+
+describe('updateQuestion', () => {
+  it('corrects text, options and the correct answer, and marks the question edited', async () => {
+    const deckId = await saveStandardDeck();
+    const target = (await getDeckWithQuestions(db, deckId))!.questions[0]!;
+
+    await updateQuestion(db, target.id, { text: 'Fixed stem?', correctOption: 'C' });
+    await updateQuestion(db, target.id, { options: target.options.map((o) => ({ ...o, text: `${o.text}!` })) });
+
+    const fixed = (await getDeckWithQuestions(db, deckId))!.questions[0]!;
+    expect(fixed).toMatchObject({ text: 'Fixed stem?', correctOption: 'C', edited: true });
+    expect(fixed.options[0]?.text).toBe('Alpha 1!');
+  });
+
+  it('can clear the correct answer and rejects an answer outside the options', async () => {
+    const deckId = await saveStandardDeck();
+    const target = (await getDeckWithQuestions(db, deckId))!.questions[0]!;
+
+    await updateQuestion(db, target.id, { correctOption: null });
+    expect((await getDeckWithQuestions(db, deckId))!.questions[0]?.correctOption).toBeNull();
+
+    await updateQuestion(db, target.id, { options: target.options.slice(0, 2) });
+    await expect(updateQuestion(db, target.id, { correctOption: 'D' })).rejects.toThrow(/not among/);
+    await expect(updateQuestion(db, 9999, { text: 'x' })).rejects.toThrow(/not found/);
+  });
+
+  it('judges later answers against the corrected key without touching past verdicts', async () => {
+    const deckId = await saveStandardDeck();
+    const target = (await getDeckWithQuestions(db, deckId))!.questions[0]!;
+
+    const before = await startAttempt(db, deckId, 'focus');
+    await recordAnswer(db, before, target.id, 'A');
+    await updateQuestion(db, target.id, { correctOption: 'B' });
+    const after = await startAttempt(db, deckId, 'focus');
+    await recordAnswer(db, after, target.id, 'A');
+
+    expect((await getAttemptSummary(db, before)).correct).toBe(1);
+    expect((await getAttemptSummary(db, after)).correct).toBe(0);
+  });
+});
+
+describe('deleteDeck', () => {
+  it('cascades to questions, attempts and answers without touching other decks', async () => {
+    const doomed = await saveStandardDeck();
+    const kept = await saveStandardDeck();
+    const { questions } = (await getDeckWithQuestions(db, doomed))!;
+    const attemptId = await startAttempt(db, doomed, 'focus');
+    await recordAnswer(db, attemptId, questions[0]!.id, 'A');
+    const keptAttempt = await startAttempt(db, kept, 'focus');
+
+    await deleteDeck(db, doomed);
+
+    const count = async (table: string) =>
+      (await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
+    expect(await getDeckWithQuestions(db, doomed)).toBeNull();
+    expect(await count('questions')).toBe(9); // only the kept deck's questions remain
+    expect(await count('attempts')).toBe(1);
+    expect(await count('attempt_answers')).toBe(0);
+    expect((await listAttempts(db, kept)).map((a) => a.id)).toEqual([keptAttempt]);
+  });
+});

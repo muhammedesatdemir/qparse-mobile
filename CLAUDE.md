@@ -26,6 +26,7 @@ The PDF extractor (`src/extractor/`) is a thin bridge: PDF in, coordinate items 
 ## Commands
 
 - `npm test` (Vitest), `npm run typecheck` (tsc). Both must pass before finishing a task.
+- Storage tests run on Node's built-in `node:sqlite`; import storage modules directly, not the barrel (it pulls in `expo-sqlite`).
 
 ## Git Rules
 
@@ -56,5 +57,5 @@ The PDF extractor (`src/extractor/`) is a thin bridge: PDF in, coordinate items 
 ## Workflow
 
 - Work one phase at a time (see roadmap in `docs/SPEC.md`). Do not start the next phase early.
-- Do not run `npm install` or scaffold code outside the current phase's scope.
+- Do not install dependencies or scaffold code outside the current phase's scope.
 - Before finishing: tests pass, no new secrets or PDFs, then give the commit line.
