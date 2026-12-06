@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cleanOptionNoise, formatStem } from '../../src/core/parser/premises';
+import { cleanOptionNoise } from '../../src/core/parser/options';
+import { formatStem } from '../../src/core/parser/premises';
 
 const opt = (label: 'A' | 'B' | 'C' | 'D' | 'E', text: string) => ({ label, text });
 

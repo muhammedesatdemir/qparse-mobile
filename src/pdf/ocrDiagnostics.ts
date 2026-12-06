@@ -1,3 +1,4 @@
+import { KEY_HEADING_RE, looksLikeKeyGrid } from '../core/parser/answerKey';
 import { splitColumns } from '../core/parser/columns';
 import { filterPageItems } from '../core/parser/filters';
 import { buildLines } from '../core/parser/lines';
@@ -14,8 +15,19 @@ export function describeOcrPages(pages: RawPage[]): string[] {
   });
 }
 
-/** Final summary line after parsing. */
+const KEY_DUMP_CHARS = 600;
+
+/** Pages that look like an answer key, dumped as text rows so a mismatch can be diagnosed from the log. */
+export function describeKeyPages(pages: RawPage[]): string[] {
+  return pages
+    .filter((page) => page.items.some((item) => KEY_HEADING_RE.test(item.str.trim())) || looksLikeKeyGrid(page.items))
+    .map((page) => `key page ${page.pageNumber}: ${buildLines(page.items).join(' | ').slice(0, KEY_DUMP_CHARS)}`);
+}
+
+/** Final summary line after parsing; lists the numbers of scored questions that still have no answer. */
 export function describeParsed(exam: ParsedExam): string {
   const answers = exam.questions.filter((question) => question.correctOption !== null).length;
-  return `parsed: questions=${exam.questions.length}, answers=${answers}`;
+  const missing = exam.questions.filter((q) => q.correctOption === null && !q.isCancelled).map((q) => q.number);
+  const summary = `parsed: questions=${exam.questions.length}, answers=${answers}`;
+  return missing.length > 0 ? `${summary}, missing=${missing.join(',')}` : summary;
 }

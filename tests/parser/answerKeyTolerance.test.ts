@@ -55,3 +55,43 @@ describe('drifting rows', () => {
     expect(answers(items)).toBe('');
   });
 });
+
+describe('rows read as whole lines', () => {
+  const wide = (str: string, x: number, y: number, width: number) => ({ ...textItem(str, x, y), width });
+
+  it('pairs a numbers line with a letters line by position, whatever the x spacing', () => {
+    // 10 cells; the OCR boxes have different widths so even spreading would misalign the cells.
+    const items = [wide('1 2 3 4 5 6 7 8 9 10', 60, 700, 190), wide('B C A D E A B C D E', 80, 680, 260)];
+    expect(answers(items)).toBe('1B 2C 3A 4D 5E 6A 7B 8C 9D 10E');
+  });
+
+  it('reads two stacked blocks (1-10 and 11-20)', () => {
+    const items = [
+      wide('1 2 3 4 5', 60, 700, 120),
+      wide('A B C D E', 60, 680, 120),
+      wide('6 7 8 9 10', 60, 640, 130),
+      wide('E D C B A', 60, 620, 130),
+    ];
+    expect(answers(items)).toBe('1A 2B 3C 4D 5E 6E 7D 8C 9B 10A');
+  });
+
+  it('repairs a garbled number token from the counting sequence', () => {
+    const items = [wide('1 2 3 l4 5 6', 60, 700, 150), wide('A B C D E A', 60, 680, 150)];
+    expect(answers(items)).toBe('1A 2B 3C 4D 5E 6A');
+  });
+
+  it('skips a letters row whose count does not match, and falls back to positions', () => {
+    const items = [textItem('1', 100, 700), textItem('2', 140, 700), textItem('3', 180, 700), wide('A B', 100, 680, 80)];
+    expect(answers(items)).not.toContain('3');
+  });
+
+  it('reads number and letter side by side on one row', () => {
+    const items = [textItem('1', 60, 700), textItem('B', 90, 700), textItem('2', 60, 680), textItem('D', 90, 680)];
+    expect(answers(items)).toBe('1B 2D');
+  });
+
+  it('does not let a side-by-side letter jump to the next row', () => {
+    const items = [textItem('1', 60, 700), textItem('2', 60, 680), textItem('D', 90, 680)];
+    expect(answers(items)).toBe('2D');
+  });
+});

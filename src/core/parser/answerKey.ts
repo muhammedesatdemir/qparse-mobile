@@ -30,6 +30,12 @@ const GLUE_SLACK_HEIGHTS = 2;
 /** A page is a key grid when pure number/letter cells make up this share of its items. */
 const GRID_MIN_CELLS = 8;
 const GRID_MIN_SHARE = 0.7;
+/** Row pairing: minimum cells per row, and share of number tokens that must follow one counting sequence. */
+const ROW_MIN_CELLS = 3;
+const ROW_AGREE_SHARE = 0.7;
+/** A letter right of its number on the same row: at most this many heights away, within this share of a height vertically. */
+const SIDE_X_HEIGHTS = 6;
+const SIDE_Y_SHARE = 0.7;
 /** OCR may glue neighbouring cells into one item, separated by spaces, `|` or commas. */
 const CELL_SEPARATORS = /[\s|,;]+/;
 
@@ -107,6 +113,7 @@ function readTable(items: RawTextItem[], key: AnswerKey, warnings: string[]): vo
  */
 function readCells(region: RawTextItem[], key: AnswerKey, warnings: string[]): void {
   readPairCells(region, key);
+  readRowsByIndex(region, key);
   readByProximity(region, key);
 
   const table = emptyAnswerKey();
@@ -122,6 +129,44 @@ function readCells(region: RawTextItem[], key: AnswerKey, warnings: string[]): v
       return !missing || !key.answers.has(Number(missing[1]));
     }),
   );
+}
+
+/** Tokens of one OCR item: `1 2 3`, `B|C|D` and glued `BCD` all split into their cells. */
+function cellTokens(item: RawTextItem): string[] {
+  const text = item.str.trim();
+  if (/^[A-Ea-e]{2,}$/.test(text)) return [...text];
+  return text.split(CELL_SEPARATORS).filter((token) => token !== '');
+}
+
+/** Question numbers for a row of number tokens; garbled tokens (`1O`, `l2`) are repaired from the sequence. */
+function rowNumbers(tokens: string[]): number[] | null {
+  const parsed = tokens.map((token) => (NUMBER_CELL_RE.test(token) ? Number(token) : null));
+  if (parsed.every((n) => n !== null)) return parsed as number[];
+  const anchor = parsed.findIndex((n) => n !== null);
+  if (anchor < 0) return null;
+  const start = (parsed[anchor] as number) - anchor;
+  const agreeing = parsed.filter((n, i) => n === start + i).length;
+  return agreeing / tokens.length >= ROW_AGREE_SHARE && start >= 1 ? tokens.map((_, i) => start + i) : null;
+}
+
+/**
+ * A row of numbers directly above a row of letters with the same count: pair them by position in the row.
+ * Needs no x alignment, so it survives cells that OCR spread unevenly or merged into one item.
+ */
+function readRowsByIndex(items: RawTextItem[], key: AnswerKey): void {
+  const rows = groupRows(items).map((row) => row.flatMap(cellTokens));
+  for (let i = 0; i < rows.length - 1; i++) {
+    const top = rows[i] ?? [];
+    const bottom = rows[i + 1] ?? [];
+    if (top.length < ROW_MIN_CELLS || top.length !== bottom.length) continue;
+    if (!bottom.every((token) => /^[A-Ea-e]$/.test(token))) continue;
+    const numbers = rowNumbers(top);
+    if (!numbers) continue;
+    numbers.forEach((n, k) => {
+      if (!key.answers.has(n)) key.answers.set(n, (bottom[k] ?? '').toUpperCase() as OptionLabel);
+    });
+    i++; // the letters row is consumed
+  }
 }
 
 /**
@@ -176,6 +221,12 @@ function readByProximity(items: RawTextItem[], key: AnswerKey): void {
       for (const letter of letters) {
         const dx = Math.abs(centerX(letter) - centerX(number));
         const dy = number.y - letter.y; // letters sit below their number (smaller y)
+        const right = centerX(letter) - centerX(number);
+        const sideBySide = !pass.nearestOnly && right > 0 && right <= Math.max(number.height, 1) * SIDE_X_HEIGHTS && Math.abs(dy) <= Math.max(number.height, 1) * SIDE_Y_SHARE;
+        if (sideBySide) {
+          candidates.push({ number, letter, cost: right });
+          continue;
+        }
         if (dx > maxDx || dy <= 0 || dy > maxDy) continue;
         if (pass.nearestOnly && numbers.some((other) => other !== number && other.y > letter.y && Math.abs(centerX(letter) - centerX(other)) < dx)) {
           continue;

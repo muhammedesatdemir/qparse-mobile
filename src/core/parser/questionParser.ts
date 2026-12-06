@@ -1,4 +1,5 @@
-import { cleanOptionNoise, formatStem } from './premises';
+import { finalizeOptions } from './options';
+import { formatStem } from './premises';
 import type { OptionLabel, ParsedOption, ParsedQuestion } from './types';
 
 /*
@@ -132,16 +133,17 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
     // 'closed': stray lines after the answer line are dropped until the next question.
   }
 
-  const expectedOptions = Math.max(2, ...drafts.map((d) => d.options.length));
-  const questions = drafts.map((d): ParsedQuestion => {
+  const finished = drafts.map((d) => ({ draft: d, options: finalizeOptions(d.options.map((opt) => ({ label: opt.label, text: opt.text.trim() }))) }));
+  const expectedOptions = Math.max(2, ...finished.map((f) => f.options.length));
+  const questions = finished.map(({ draft: d, options }): ParsedQuestion => {
     const warnings: string[] = [];
-    if (d.options.length < expectedOptions) {
-      warnings.push(`Question ${d.number} has ${d.options.length} of ${expectedOptions} options.`);
+    if (options.length < expectedOptions) {
+      warnings.push(`Question ${d.number} has ${options.length} of ${expectedOptions} options.`);
     }
     return {
       number: d.number,
       text: formatStem(d.stem),
-      options: cleanOptionNoise(d.options.map((opt) => ({ label: opt.label, text: opt.text.trim() }))),
+      options,
       correctOption: d.answer,
       explanation: cleanSolution(d.explanation),
       isUpdated: false,

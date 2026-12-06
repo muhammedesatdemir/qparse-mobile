@@ -45,8 +45,9 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
      tags are stripped, `<br>` becomes a line break.
    - `Doğru cevap X şıkkıdır.` sets `correctOption` and closes the block; later stray lines are
      dropped until the next question.
+6b. **`options.ts` / `premises.ts` - repair.** Options fused into the last one (`C ... D) ... E) ...`) are cut apart in label order; Roman-numeral option lists only get look-alike fixes (`l`, `|`, `1` to `I`); a term stamp (`2025-2026 ...`) on the last option is dropped unless a sibling has a year range too. Stem premises are found by shape (first marker `I.`), renumbered in order, one per line, with the closing sentence last.
 7. **`answerKey.ts` - key.** Table key: everything from the `CEVAP ANAHTARI` heading down is key
-   region; match a numbers row to the letters row below by X-center. Compact key: regex over the
+   region; match a numbers row to the letters row below: equal counts pair by index, otherwise by X-center and proximity (also side-by-side `1 B`). Compact key: regex over the
    joined key lines. Footnotes: answer updates and cancellations.
 8. **`index.ts` - merge.** Priority: footnote update > key table/compact key > inline answer.
    Cancelled wins. Warn on missing key entries, letters outside the options, inline/key
