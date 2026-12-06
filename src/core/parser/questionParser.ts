@@ -1,3 +1,4 @@
+import { cleanOptionNoise, formatStem } from './premises';
 import type { OptionLabel, ParsedOption, ParsedQuestion } from './types';
 
 /*
@@ -139,8 +140,8 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
     }
     return {
       number: d.number,
-      text: d.stem.trim(),
-      options: d.options.map((opt) => ({ label: opt.label, text: opt.text.trim() })),
+      text: formatStem(d.stem),
+      options: cleanOptionNoise(d.options.map((opt) => ({ label: opt.label, text: opt.text.trim() }))),
       correctOption: d.answer,
       explanation: cleanSolution(d.explanation),
       isUpdated: false,
