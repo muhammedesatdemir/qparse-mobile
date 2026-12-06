@@ -7,10 +7,10 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
-      "bundleIdentifier": "com.qslice.app"
+      "bundleIdentifier": "com.demrivo.qslice"
     },
     "android": {
-      "package": "com.qslice.app",
+      "package": "com.demrivo.qslice",
       "versionCode": 1,
       "allowBackup": false,
       "blockedPermissions": [
