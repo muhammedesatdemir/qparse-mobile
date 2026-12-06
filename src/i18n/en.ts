@@ -51,6 +51,8 @@ export const en = {
   // Scanned PDFs (on-device OCR)
   ocrTitle: 'Scanned PDF',
   ocrNotice: 'This PDF looks scanned ({n} pages). Choose the page range to scan on this device, offline.',
+  ocrHint: "For multi-booklet PDFs (A/B/C/D), select just one booklet's pages (e.g. 1–4).",
+  ocrCustomRange: 'Custom range',
   ocrFrom: 'From page',
   ocrTo: 'To page',
   ocrAllPages: 'All pages',

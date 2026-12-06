@@ -31,27 +31,38 @@ function findGutter(items: RawTextItem[], pageWidth: number): Gutter | null {
   return best;
 }
 
+/** Items whose baseline lies in the top or bottom `edgeZoneFraction` of the page. */
+function isInEdgeZone(pageHeight: number): (item: RawTextItem) => boolean {
+  const margin = pageHeight * PARSER_CONFIG.edgeZoneFraction;
+  return (item) => item.y <= margin || item.y >= pageHeight - margin;
+}
+
 /**
  * Returns item groups in reading order: full-width items above the columns,
  * the left column, the right column, then remaining full-width items.
  * Pages without a clear gutter come back as a single group.
  */
-export function splitColumns(items: RawTextItem[], pageWidth: number): RawTextItem[][] {
+export function splitColumns(items: RawTextItem[], pageWidth: number, pageHeight?: number): RawTextItem[][] {
   if (items.length === 0) return [];
 
   const maxNarrow = pageWidth * PARSER_CONFIG.wideItemFraction;
+  const edge = pageHeight === undefined ? () => false : isInEdgeZone(pageHeight);
   const narrow = items.filter((item) => item.width <= maxNarrow);
-  const gutter = findGutter(narrow, pageWidth);
+  // Titles and legal notices often run across the middle; they must not hide the gutter between the columns.
+  const gutter = findGutter(narrow.filter((item) => !edge(item)), pageWidth);
   if (!gutter) return [items];
 
   const middle = (gutter.start + gutter.end) / 2;
-  const left = narrow.filter((item) => item.x < middle);
-  const right = narrow.filter((item) => item.x >= middle);
+  // A title or notice that crosses the gutter is full-width text, not part of either column.
+  const crossesGutter = (item: RawTextItem): boolean => edge(item) && item.x < gutter.start && item.x + item.width > gutter.end;
+  const columnItems = narrow.filter((item) => !crossesGutter(item));
+  const left = columnItems.filter((item) => item.x < middle);
+  const right = columnItems.filter((item) => item.x >= middle);
   const min = PARSER_CONFIG.minItemsPerColumn;
   if (left.length < min || right.length < min) return [items];
 
-  const wide = items.filter((item) => item.width > maxNarrow);
-  const columnTop = Math.max(...narrow.map((item) => item.y));
+  const wide = items.filter((item) => item.width > maxNarrow || crossesGutter(item));
+  const columnTop = Math.max(...columnItems.map((item) => item.y));
   const above = wide.filter((item) => item.y > columnTop);
   const below = wide.filter((item) => item.y <= columnTop);
 

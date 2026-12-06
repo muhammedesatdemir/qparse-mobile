@@ -2,7 +2,7 @@ import { buildLines, groupRows } from './lines';
 import type { OptionLabel, RawTextItem } from './types';
 
 /** Item-level heading that starts the answer key section. */
-export const KEY_HEADING_RE = /^\s*cevap\s+anahtar[ıiİI]\s*$/i;
+export const KEY_HEADING_RE = /^[\s:()|.–-]*cevap\s+anahtar[ıiİI][\s:()|.–-]*$/i;
 
 /** e.g. "9. Sorunun cevabı C olarak güncellenmiştir" */
 const UPDATE_RE = /^(\d{1,3})\s*[.)]\s*soru\S*\s+cevab\S*\s+([A-E])\s+olarak\s+güncellen\S*/i;
@@ -17,6 +17,14 @@ const COMPACT_ENTRY_START_RE = /\d{1,3}\s*-\s*[A-E]\s*-\s*\(\d+\)/;
 const NUMBER_CELL_RE = /^\d{1,3}$/;
 const LETTER_CELL_RE = /^[A-E]$/;
 const DEFAULT_TOLERANCE = 20;
+/** One OCR item holding a whole cell pair: `1 D`, `1-D`, `1.D`. */
+const PAIR_CELL_RE = /^(\d{1,3})\s*[-.:]?\s*([A-E])$/;
+/** Proximity matching: a letter may sit this many cell heights sideways / downwards from its number. */
+const PROXIMITY_X_HEIGHTS = 3;
+const PROXIMITY_Y_HEIGHTS = 6;
+/** A page is a key grid when pure number/letter cells make up this share of its items. */
+const GRID_MIN_CELLS = 8;
+const GRID_MIN_SHARE = 0.7;
 /** OCR may glue neighbouring cells into one item, separated by spaces, `|` or commas. */
 const CELL_SEPARATORS = /[\s|,;]+/;
 
@@ -88,6 +96,79 @@ function readTable(items: RawTextItem[], key: AnswerKey, warnings: string[]): vo
   }
 }
 
+/**
+ * Reads the grid of number and letter cells of one key region. Position-based matching goes first because it
+ * survives OCR row drift; the row-based table reader then only fills numbers that are still open.
+ */
+function readCells(region: RawTextItem[], key: AnswerKey, warnings: string[]): void {
+  readPairCells(region, key);
+  readByProximity(region, key);
+
+  const table = emptyAnswerKey();
+  const tableWarnings: string[] = [];
+  readTable(region, table, tableWarnings);
+  for (const [number, letter] of table.answers) {
+    if (!key.answers.has(number)) key.answers.set(number, letter);
+  }
+  // "No answer found under question N" is moot once position matching found one.
+  warnings.push(
+    ...tableWarnings.filter((warning) => {
+      const missing = /^No answer found under question (\d+)/.exec(warning);
+      return !missing || !key.answers.has(Number(missing[1]));
+    }),
+  );
+}
+
+/**
+ * Layout-independent matching for OCR tables whose rows drift or interleave: every number takes the
+ * nearest unused letter below it (by x alignment first, then distance). Only fills numbers still without an answer.
+ */
+function readByProximity(items: RawTextItem[], key: AnswerKey): void {
+  const cells = items.flatMap(explodeCell);
+  const numbers = cells.filter((cell) => NUMBER_CELL_RE.test(cell.str.trim()));
+  const letters = cells.filter((cell) => LETTER_CELL_RE.test(cell.str.trim()));
+
+  const candidates: { number: RawTextItem; letter: RawTextItem; cost: number }[] = [];
+  for (const number of numbers) {
+    const maxDx = Math.max(number.height, 1) * PROXIMITY_X_HEIGHTS;
+    const maxDy = Math.max(number.height, 1) * PROXIMITY_Y_HEIGHTS;
+    for (const letter of letters) {
+      const dx = Math.abs(centerX(letter) - centerX(number));
+      const dy = number.y - letter.y; // letters sit below their number (smaller y)
+      if (dx <= maxDx && dy > 0 && dy <= maxDy) candidates.push({ number, letter, cost: dx * 2 + dy });
+    }
+  }
+  candidates.sort((a, b) => a.cost - b.cost);
+
+  const usedLetters = new Set<RawTextItem>();
+  const usedNumbers = new Set<RawTextItem>();
+  for (const { number, letter } of candidates) {
+    const n = Number(number.str.trim());
+    if (usedLetters.has(letter) || usedNumbers.has(number) || key.answers.has(n)) continue;
+    usedLetters.add(letter);
+    usedNumbers.add(number);
+    key.answers.set(n, letter.str.trim() as OptionLabel);
+  }
+}
+
+/** Items such as `1 D` that carry a number and its letter together. */
+function readPairCells(items: RawTextItem[], key: AnswerKey): void {
+  for (const item of items) {
+    const match = PAIR_CELL_RE.exec(item.str.trim());
+    if (match && !key.answers.has(Number(match[1]))) key.answers.set(Number(match[1]), match[2] as OptionLabel);
+  }
+}
+
+/** True when a page is mostly a grid of bare question numbers and answer letters (an answer key without a heading). */
+export function looksLikeKeyGrid(items: RawTextItem[]): boolean {
+  const cells = items.flatMap(explodeCell);
+  const isCell = (cell: RawTextItem): boolean => NUMBER_CELL_RE.test(cell.str.trim()) || LETTER_CELL_RE.test(cell.str.trim());
+  const numbers = cells.filter((cell) => NUMBER_CELL_RE.test(cell.str.trim())).length;
+  const letters = cells.filter((cell) => LETTER_CELL_RE.test(cell.str.trim())).length;
+  const share = items.length === 0 ? 0 : cells.filter(isCell).length / cells.length;
+  return numbers >= GRID_MIN_CELLS && letters >= GRID_MIN_CELLS && share >= GRID_MIN_SHARE;
+}
+
 /** Compact inline entries such as `1-A-(100001) 2-B-(100002)`, even when wrapped across lines. */
 function readCompactEntries(lines: string[], key: AnswerKey, warnings: string[]): void {
   for (const match of lines.join(' ').matchAll(COMPACT_ENTRY)) {
@@ -131,7 +212,7 @@ export function parseAnswerKey(
   const warnings: string[] = [];
   for (const region of regions) {
     const lines = buildLines(region);
-    readTable(region, key, warnings);
+    readCells(region, key, warnings);
     readCompactEntries(lines, key, warnings);
     readFootnotes(lines, key);
   }

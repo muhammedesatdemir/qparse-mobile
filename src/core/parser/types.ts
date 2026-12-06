@@ -25,6 +25,8 @@ export interface RawPage {
   width: number;
   height: number;
   items: RawTextItem[];
+  /** Text came from OCR rather than a PDF text layer; the parser uses a taller footer band. */
+  scanned?: boolean;
 }
 
 // ---- Output ----

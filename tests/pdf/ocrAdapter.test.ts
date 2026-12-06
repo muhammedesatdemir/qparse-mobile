@@ -25,6 +25,10 @@ describe('ocrPagesToRawPages: coordinates', () => {
     expect(item?.y).toBeCloseTo(730 + 20 * 0.2, 6);
   });
 
+  it('flags pages as scanned so the parser uses the taller footer band', () => {
+    expect(ocrPagesToRawPages([page([line('x', 0, 0, 10, 10)])])[0]?.scanned).toBe(true);
+  });
+
   it('keeps higher lines above lower ones (larger y = higher on the page)', () => {
     const [raw] = ocrPagesToRawPages([page([line('top', 10, 100, 110, 120), line('bottom', 10, 900, 110, 920)])]);
     expect(raw?.items[0]?.y).toBeGreaterThan(raw?.items[1]?.y ?? Infinity);

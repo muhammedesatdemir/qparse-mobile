@@ -28,6 +28,7 @@ function RangeForm({ pageCount, onConfirm, onCancel }: { pageCount: number; onCo
   const initial = defaultSpan(pageCount);
   const [start, setStart] = useState(String(initial.start));
   const [end, setEnd] = useState(String(initial.end));
+  const [custom, setCustom] = useState(false);
   const span = parseSpan(start, end, pageCount);
   const chips = chunkSpans(pageCount);
 
@@ -43,6 +44,7 @@ function RangeForm({ pageCount, onConfirm, onCancel }: { pageCount: number; onCo
       <View style={styles.card}>
         <Text style={styles.title}>{t('ocrTitle')}</Text>
         <Text style={styles.message}>{t('ocrNotice', { n: pageCount })}</Text>
+        <Text style={styles.hint}>{t('ocrHint')}</Text>
 
         {chips.length > 0 ? (
           <View style={styles.chips}>
@@ -62,11 +64,19 @@ function RangeForm({ pageCount, onConfirm, onCancel }: { pageCount: number; onCo
           </View>
         ) : null}
 
-        <View style={styles.inputs}>
-          <PageInput label={t('ocrFrom')} value={start} onChange={setStart} />
-          <PageInput label={t('ocrTo')} value={end} onChange={setEnd} />
-        </View>
-        {span ? null : <Text style={styles.invalid}>{t('ocrRangeInvalid', { n: pageCount })}</Text>}
+        {custom ? (
+          <>
+            <View style={styles.inputs}>
+              <PageInput label={t('ocrFrom')} value={start} onChange={setStart} />
+              <PageInput label={t('ocrTo')} value={end} onChange={setEnd} />
+            </View>
+            {span ? null : <Text style={styles.invalid}>{t('ocrRangeInvalid', { n: pageCount })}</Text>}
+          </>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setCustom(true)} style={styles.customLink}>
+            <Text style={styles.customText}>{t('ocrCustomRange')}</Text>
+          </Pressable>
+        )}
 
         <View style={styles.actions}>
           <Button title={t('cancel')} variant="secondary" flex onPress={onCancel} />
@@ -99,6 +109,9 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 20, padding: space.xl, gap: space.md },
   title: { fontSize: font.heading, fontWeight: '700', color: colors.text, textAlign: 'center' },
   message: { fontSize: font.body, lineHeight: 22, color: colors.muted, textAlign: 'center' },
+  hint: { fontSize: font.small, lineHeight: 18, color: colors.faint, textAlign: 'center' },
+  customLink: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  customText: { fontSize: font.small, fontWeight: '600', color: colors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
   chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card },
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },

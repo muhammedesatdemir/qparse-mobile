@@ -10,6 +10,9 @@ export interface PageSpan {
   end: number;
 }
 
+/** Small scans start right away with every page; only larger PDFs ask which pages to read. */
+export const shouldAskForRange = (pageCount: number): boolean => pageCount > SMALL_SCAN_PAGES;
+
 /** Starting selection: the whole PDF when small, otherwise the first chunk. */
 export function defaultSpan(pageCount: number): PageSpan {
   return { start: 1, end: pageCount <= SMALL_SCAN_PAGES ? pageCount : SCAN_CHUNK_PAGES };

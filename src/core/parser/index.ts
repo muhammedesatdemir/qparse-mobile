@@ -1,4 +1,4 @@
-import { KEY_HEADING_RE, findCompactKeyStart, parseAnswerKey } from './answerKey';
+import { KEY_HEADING_RE, findCompactKeyStart, looksLikeKeyGrid, parseAnswerKey } from './answerKey';
 import type { AnswerKey } from './answerKey';
 import { splitColumns } from './columns';
 import { filterPageItems } from './filters';
@@ -53,9 +53,14 @@ export function parseExam(pages: RawPage[]): ParsedExam {
         inKeySection = true;
         body = items.filter((item) => item.y > heading.y);
         keyRegions.push(items.filter((item) => item.y <= heading.y));
+      } else if (looksLikeKeyGrid(items)) {
+        // OCR may miss the heading; a page that is mostly bare numbers and letters is still the key.
+        inKeySection = true;
+        body = [];
+        keyRegions.push(items);
       }
     }
-    for (const group of splitColumns(body, page.width)) bodyLines.push(...buildLines(group));
+    for (const group of splitColumns(body, page.width, page.height)) bodyLines.push(...buildLines(group));
   }
 
   // A compact inline key (`1-A-(100001) ...`) may follow the last question without a heading.

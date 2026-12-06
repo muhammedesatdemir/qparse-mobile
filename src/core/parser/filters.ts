@@ -17,10 +17,14 @@ export function dropRotated(items: RawTextItem[]): RawTextItem[] {
 }
 
 /** Drops items whose baseline lies in the header or footer band (answer key text survives the footer). */
-export function cropMargins(items: RawTextItem[], pageHeight: number): RawTextItem[] {
+export function cropMargins(
+  items: RawTextItem[],
+  pageHeight: number,
+  footerFraction: number = PARSER_CONFIG.footerFraction,
+): RawTextItem[] {
   const { footerKeepPattern, footerBleedZone, footerBleedFactor } = PARSER_CONFIG;
   const top = pageHeight * (1 - PARSER_CONFIG.headerFraction);
-  const bottom = pageHeight * PARSER_CONFIG.footerFraction;
+  const bottom = pageHeight * footerFraction;
   const lowZone = pageHeight * footerBleedZone;
   const inFooter = (item: RawTextItem): boolean => item.y <= bottom && !footerKeepPattern.test(item.str);
   const droppedFooter = items.filter(inFooter);
@@ -38,5 +42,6 @@ export function cropMargins(items: RawTextItem[], pageHeight: number): RawTextIt
 /** Pipeline step 1-2: whitespace-only items, rotated text, header/footer bands. */
 export function filterPageItems(page: RawPage): RawTextItem[] {
   const nonEmpty = page.items.filter((item) => item.str.trim() !== '');
-  return cropMargins(dropRotated(nonEmpty), page.height);
+  const footerFraction = page.scanned ? PARSER_CONFIG.scannedFooterFraction : PARSER_CONFIG.footerFraction;
+  return cropMargins(dropRotated(nonEmpty), page.height, footerFraction);
 }

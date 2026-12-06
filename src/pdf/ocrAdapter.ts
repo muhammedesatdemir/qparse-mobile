@@ -52,6 +52,6 @@ export function ocrPagesToRawPages(results: OcrPageResult[]): RawPage[] {
     const items = valid
       ? result.lines.flatMap((line) => lineToItem(line, scaleX, scaleY, pageHeight) ?? [])
       : [];
-    return { pageNumber: result.pageNumber, width: valid ? pageWidth : 0, height: valid ? pageHeight : 0, items };
+    return { pageNumber: result.pageNumber, width: valid ? pageWidth : 0, height: valid ? pageHeight : 0, items, scanned: true };
   });
 }

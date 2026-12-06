@@ -51,6 +51,8 @@ export const tr: Dictionary = {
 
   ocrTitle: 'Taranmış PDF',
   ocrNotice: 'Bu PDF taranmış görünüyor ({n} sayfa). Cihaz içinde çevrimdışı taranacak sayfa aralığını seçin.',
+  ocrHint: "Çoklu kitapçık (A/B/C/D) içeren PDF'lerde yalnızca tek bir kitapçığın sayfalarını (ör. 1–4) seçmen yeterli.",
+  ocrCustomRange: 'Özel aralık gir',
   ocrFrom: 'Başlangıç',
   ocrTo: 'Bitiş',
   ocrAllPages: 'Tüm sayfalar',

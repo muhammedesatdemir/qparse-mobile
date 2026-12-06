@@ -8,7 +8,9 @@ import type { MessageKey, Translate } from '../i18n';
 import { getPageCount, isOcrAvailable, recognizePages } from '../../modules/qslice-ocr';
 import { PdfExtractionError } from './adapter';
 import { MAX_PDF_MB, assertPdfSize } from './limits';
+import { describeOcrPages, describeParsed } from './ocrDiagnostics';
 import { ocrPagesToRawPages } from './ocrAdapter';
+import { shouldAskForRange } from './pageRange';
 import { readFileAsBase64 } from './readFile';
 
 /** Import failure with a translatable reason. */
@@ -66,11 +68,14 @@ async function extractPages(
   }
 
   try {
-    const range = await hooks.choosePageRange(await getPageCount(asset.uri));
+    const pageCount = await getPageCount(asset.uri);
+    const range = shouldAskForRange(pageCount) && hooks.choosePageRange ? await hooks.choosePageRange(pageCount) : { start: 1, end: pageCount };
     if (!range) return null;
     hooks.onOcrProgress?.(1, range.end - range.start + 1);
     const results = await recognizePages(asset.uri, range.start, range.end, (p) => hooks.onOcrProgress?.(p.current, p.total));
-    return { pages: ocrPagesToRawPages(results), scanned: true };
+    const pages = ocrPagesToRawPages(results);
+    if (__DEV__) for (const line of describeOcrPages(pages)) console.log(`[ocr] ${line}`);
+    return { pages, scanned: true };
   } catch (error) {
     throw mapOcrError(error);
   }
@@ -99,6 +104,7 @@ export async function importPdf(
     const extracted = await extractPages(asset, extract, hooks);
     if (!extracted) return null; // the user cancelled the page range
     const exam = parseExam(extracted.pages);
+    if (__DEV__ && extracted.scanned) console.log(`[ocr] ${describeParsed(exam)}`);
     if (exam.questions.length === 0) {
       throw new ImportError(extracted.scanned ? 'errOcrNoQuestions' : 'errNoQuestions');
     }
