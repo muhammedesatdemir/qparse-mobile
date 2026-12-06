@@ -22,6 +22,11 @@ const PAIR_CELL_RE = /^(\d{1,3})\s*[-.:]?\s*([A-E])$/;
 /** Proximity matching: a letter may sit this many cell heights sideways / downwards from its number. */
 const PROXIMITY_X_HEIGHTS = 3;
 const PROXIMITY_Y_HEIGHTS = 6;
+/** Second, looser pass for numbers still open: only a letter whose nearest number is this one qualifies. */
+const RELAXED_X_HEIGHTS = 5;
+const RELAXED_Y_HEIGHTS = 12;
+/** A glued letter block (`BE`) claims the numbers whose centers fall under it, give or take this many heights. */
+const GLUE_SLACK_HEIGHTS = 2;
 /** A page is a key grid when pure number/letter cells make up this share of its items. */
 const GRID_MIN_CELLS = 8;
 const GRID_MIN_SHARE = 0.7;
@@ -120,34 +125,74 @@ function readCells(region: RawTextItem[], key: AnswerKey, warnings: string[]): v
 }
 
 /**
+ * Splits a glued letter block (`BE`, `C|E`) so each letter lands under the number it belongs to: when exactly as many
+ * numbers sit under the block as it has letters, the letters take those numbers' x positions in order.
+ * Otherwise the block is spread evenly over its own width.
+ */
+function explodeLetters(item: RawTextItem, numbers: RawTextItem[]): RawTextItem[] {
+  const spread = explodeCell(item);
+  if (spread.length < 2 || !spread.every((cell) => LETTER_CELL_RE.test(cell.str.trim()))) return spread;
+  const slack = Math.max(item.height, 1) * GLUE_SLACK_HEIGHTS;
+  const under = numbers
+    .filter((n) => centerX(n) >= item.x - slack && centerX(n) <= item.x + item.width + slack)
+    .filter((n) => n.y > item.y && n.y - item.y <= Math.max(n.height, 1) * RELAXED_Y_HEIGHTS)
+    .sort((a, b) => centerX(a) - centerX(b));
+  if (under.length !== spread.length) return spread;
+  return spread.map((cell, i) => {
+    const target = under[i] as RawTextItem;
+    return { ...cell, x: centerX(target) - cell.width / 2 };
+  });
+}
+
+interface Pass {
+  xHeights: number;
+  yHeights: number;
+  /** Relaxed pass: a letter may only take the number nearest to it. */
+  nearestOnly: boolean;
+}
+
+const PASSES: Pass[] = [
+  { xHeights: PROXIMITY_X_HEIGHTS, yHeights: PROXIMITY_Y_HEIGHTS, nearestOnly: false },
+  { xHeights: RELAXED_X_HEIGHTS, yHeights: RELAXED_Y_HEIGHTS, nearestOnly: true },
+];
+
+/**
  * Layout-independent matching for OCR tables whose rows drift or interleave: every number takes the
  * nearest unused letter below it (by x alignment first, then distance). Only fills numbers still without an answer.
+ * A strict pass runs first; a looser pass then picks up the leftovers.
  */
 function readByProximity(items: RawTextItem[], key: AnswerKey): void {
-  const cells = items.flatMap(explodeCell);
-  const numbers = cells.filter((cell) => NUMBER_CELL_RE.test(cell.str.trim()));
-  const letters = cells.filter((cell) => LETTER_CELL_RE.test(cell.str.trim()));
-
-  const candidates: { number: RawTextItem; letter: RawTextItem; cost: number }[] = [];
-  for (const number of numbers) {
-    const maxDx = Math.max(number.height, 1) * PROXIMITY_X_HEIGHTS;
-    const maxDy = Math.max(number.height, 1) * PROXIMITY_Y_HEIGHTS;
-    for (const letter of letters) {
-      const dx = Math.abs(centerX(letter) - centerX(number));
-      const dy = number.y - letter.y; // letters sit below their number (smaller y)
-      if (dx <= maxDx && dy > 0 && dy <= maxDy) candidates.push({ number, letter, cost: dx * 2 + dy });
-    }
-  }
-  candidates.sort((a, b) => a.cost - b.cost);
-
+  const numbers = items.flatMap(explodeCell).filter((cell) => NUMBER_CELL_RE.test(cell.str.trim()));
+  const letters = items
+    .flatMap((item) => explodeLetters(item, numbers))
+    .filter((cell) => LETTER_CELL_RE.test(cell.str.trim()));
   const usedLetters = new Set<RawTextItem>();
-  const usedNumbers = new Set<RawTextItem>();
-  for (const { number, letter } of candidates) {
-    const n = Number(number.str.trim());
-    if (usedLetters.has(letter) || usedNumbers.has(number) || key.answers.has(n)) continue;
-    usedLetters.add(letter);
-    usedNumbers.add(number);
-    key.answers.set(n, letter.str.trim() as OptionLabel);
+
+  for (const pass of PASSES) {
+    const candidates: { number: RawTextItem; letter: RawTextItem; cost: number }[] = [];
+    for (const number of numbers) {
+      const maxDx = Math.max(number.height, 1) * pass.xHeights;
+      const maxDy = Math.max(number.height, 1) * pass.yHeights;
+      for (const letter of letters) {
+        const dx = Math.abs(centerX(letter) - centerX(number));
+        const dy = number.y - letter.y; // letters sit below their number (smaller y)
+        if (dx > maxDx || dy <= 0 || dy > maxDy) continue;
+        if (pass.nearestOnly && numbers.some((other) => other !== number && other.y > letter.y && Math.abs(centerX(letter) - centerX(other)) < dx)) {
+          continue;
+        }
+        candidates.push({ number, letter, cost: dx * 2 + dy });
+      }
+    }
+    candidates.sort((a, b) => a.cost - b.cost);
+
+    const usedNumbers = new Set<RawTextItem>();
+    for (const { number, letter } of candidates) {
+      const n = Number(number.str.trim());
+      if (usedLetters.has(letter) || usedNumbers.has(number) || key.answers.has(n)) continue;
+      usedLetters.add(letter);
+      usedNumbers.add(number);
+      key.answers.set(n, letter.str.trim() as OptionLabel);
+    }
   }
 }
 

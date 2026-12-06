@@ -2,7 +2,7 @@
 
 Turn your own two-column exam PDFs into interactive, resettable quizzes. Fully on-device, fully offline.
 
-> Status: early development (Phase 4 done; Phase 5A adds on-device OCR for scanned PDFs on Android native builds).
+> Status: v1.0.0. Android release; on-device OCR for scanned PDFs on native builds.
 
 ## What it does
 
@@ -14,6 +14,7 @@ feedback. Reset and retry as often as you like; your history stays.
 - Instant correct/incorrect feedback
 - History-preserving reset
 - Quick in-app fix when a question is parsed wrong
+- Turkish and English interface, "About, privacy and limits" screen
 
 ## How it works
 
@@ -45,6 +46,24 @@ npx expo run:android   # builds and installs on a USB-connected device (JDK 17+,
 
 The generated `android/` folder is git-ignored (Expo CNG); `modules/qslice-ocr/` is source.
 
+## Limitations (v1.0)
+
+- Only text is imported: images, figures and formulas inside questions are dropped.
+- Side-by-side or table-style options can be misread.
+- Scanned PDFs rely on OCR (Android native builds only) and can contain mistakes; check and edit.
+- Answer keys are detected automatically but not always; missing answers can be set by hand.
+- Tuned for two-column Turkish exam PDFs.
+
+## Release build (Android)
+
+```
+npx expo prebuild --platform android      # regenerates android/ from app.json
+cd android && ./gradlew bundleRelease     # app/build/outputs/bundle/release/app-release.aab
+```
+
+Release builds need your own upload keystore (never commit it): see `docs/RELEASE.md`.
+Store copy draft: `docs/STORE_LISTING.md`. Privacy policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
+
 ## Tech Stack
 
 React Native (Expo), TypeScript, `expo-sqlite`, pure-TypeScript parser, offline `pdf.js`, Vitest.
@@ -57,11 +76,11 @@ React Native (Expo), TypeScript, `expo-sqlite`, pure-TypeScript parser, offline 
 | 2 | Pure-TS Parser + Synthetic Tests | Done |
 | 3 | Expo Skeleton + SQLite | Done |
 | 4 | Offline PDF Bridge + Quiz UI | Done (4A import, 4B quiz UI, 4C paper & ink design, TR/EN, one-tap flow, welcome + sample test, 25 MB import limit) |
-| 5A | Native Android build + on-device OCR for scanned PDFs | In progress |
-| 5 | Polish & Release Prep | Planned |
+| 5A | Native Android build + on-device OCR for scanned PDFs | Done |
+| 5B | Icon & splash, privacy policy, license, About screen, signed release `.aab` | Done (v1.0.0) |
 
 See [docs/SPEC.md](docs/SPEC.md) for the full specification and non-goals.
 
 ## License
 
-To be decided. All rights reserved until a license is added.
+MIT, see [LICENSE](LICENSE).

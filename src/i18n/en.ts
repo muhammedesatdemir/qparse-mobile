@@ -129,6 +129,22 @@ export const en = {
   fieldSolution: 'Solution (optional)',
   cancelledSwitch: 'Cancelled question (not scored)',
   couldNotSaveQuestion: 'Could not save',
+
+  // About
+  aboutOpen: "About, privacy and limits",
+  aboutTitle: "About QSlice",
+  aboutVersion: "Version {version}",
+  aboutPrivacyTitle: "Privacy",
+  aboutPrivacyBody: "QSlice collects no data. It has no accounts, ads, analytics or network access for your files. PDFs are read and scanned on this device and are never uploaded. Decks and attempts are stored only in this app's local database.",
+  aboutOfflineTitle: "Works offline",
+  aboutOfflineBody: "Importing, scanning (OCR) and quizzing all work without an internet connection.",
+  aboutLimitsTitle: "Limits",
+  aboutLimit1: "Images, figures and formulas inside questions are not imported; only text is.",
+  aboutLimit2: "Options laid out side by side or in tables may be read incorrectly.",
+  aboutLimit3: "Scanned PDFs are read with on-device OCR (Android only) and can contain mistakes. Check questions and answers, and fix them with the edit button.",
+  aboutLimit4: "Answer keys are found automatically but not always. Questions without one can be fixed by hand.",
+  aboutLimit5: "Best with two-column exam PDFs in Turkish. Other layouts may need manual edits.",
+  aboutOwn: "QSlice ships with no exam content. Use only files you have the right to use.",
 } as const;
 
 export type MessageKey = keyof typeof en;

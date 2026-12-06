@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useDialog } from '../src/components/AppDialog';
+import { AboutModal } from '../src/components/AboutModal';
 import { ActionSheet } from '../src/components/ActionSheet';
 import type { SheetAction } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
@@ -52,6 +53,7 @@ export default function Library() {
   const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null);
   const [rangeRequest, setRangeRequest] = useState<{ pageCount: number; resolve: (range: PageRange | null) => void } | null>(null);
   const [menuDeck, setMenuDeck] = useState<Deck | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     const db = await getDatabase();
@@ -175,6 +177,7 @@ export default function Library() {
           <Text style={styles.title}>QSlice</Text>
           <Text style={styles.subtitle}>{t('tagline')}</Text>
         </View>
+        <IconButton name="information-circle-outline" label={t('aboutOpen')} onPress={() => setAboutOpen(true)} />
         <LanguageSwitch />
       </View>
       {welcome ? (
@@ -240,6 +243,7 @@ export default function Library() {
           setRangeRequest(null);
         }}
       />
+      <AboutModal visible={aboutOpen} onClose={() => setAboutOpen(false)} />
       <ImportLoadingModal visible={importing} progress={ocrProgress} />
       {bridge}
     </Screen>

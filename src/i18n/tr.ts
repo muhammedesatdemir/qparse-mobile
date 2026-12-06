@@ -124,4 +124,20 @@ export const tr: Dictionary = {
   fieldSolution: 'Çözüm (isteğe bağlı)',
   cancelledSwitch: 'İptal edilen soru (puana dahil değil)',
   couldNotSaveQuestion: 'Kaydedilemedi',
+
+  // About
+  aboutOpen: "Hakkında, gizlilik ve sınırlamalar",
+  aboutTitle: "QSlice Hakkında",
+  aboutVersion: "Sürüm {version}",
+  aboutPrivacyTitle: "Gizlilik",
+  aboutPrivacyBody: "QSlice hiçbir veri toplamaz. Hesap, reklam, analitik yoktur; dosyaların ağa gönderilmez. PDF'ler bu cihazda okunur ve taranır, hiçbir yere yüklenmez. Desteler ve denemeler yalnızca uygulamanın yerel veritabanında tutulur.",
+  aboutOfflineTitle: "Çevrimdışı çalışır",
+  aboutOfflineBody: "İçe aktarma, tarama (OCR) ve test çözme internet bağlantısı olmadan çalışır.",
+  aboutLimitsTitle: "Sınırlamalar",
+  aboutLimit1: "Sorulardaki görseller, şekiller ve formüller aktarılmaz; yalnızca metin alınır.",
+  aboutLimit2: "Yan yana veya tablo biçiminde dizilmiş şıklar yanlış okunabilir.",
+  aboutLimit3: "Taranmış PDF'ler cihaz içi OCR ile okunur (yalnızca Android) ve hata içerebilir. Soruları ve cevapları kontrol et, Düzenle düğmesiyle düzelt.",
+  aboutLimit4: "Cevap anahtarı otomatik bulunur ama her zaman değil. Cevabı bulunamayan sorular elle düzeltilebilir.",
+  aboutLimit5: "En iyi sonucu iki sütunlu, Türkçe sınav PDF'leriyle verir. Diğer düzenlerde elle düzeltme gerekebilir.",
+  aboutOwn: "QSlice hiçbir sınav içeriğiyle gelmez. Yalnızca kullanma hakkın olan dosyaları kullan.",
 };
