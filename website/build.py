@@ -275,7 +275,7 @@ Other features: answer key table matching (including fused number rows), an edit
 ## Use cases
 
 English: university past papers, standardized test prep, certification mock exams, language proficiency tests, self-study worksheets.
-Turkish: YKS, KPSS, AÖF (Açıköğretim), DGS, ALES, YDS, TUS, ehliyet sınavları, üniversite vize-final çıkmış soruları.
+Turkish: üniversite giriş sınavları, kamu personeli seçme sınavları, açıköğretim testleri, akademik ve yabancı dil yeterlilik sınavları, ehliyet ve sertifika denemeleri, üniversite vize-final çıkmış soruları.
 
 ## FAQ (English)
 """
