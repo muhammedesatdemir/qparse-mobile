@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { unexpectedErrorMessage } from '../../../src/i18n/errorMessage';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +29,7 @@ export default function ReviewQuestions() {
 
   useFocusEffect(
     useCallback(() => {
-      load().catch((error: unknown) => dialog.error(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
+      load().catch((error: unknown) => dialog.error(t('loadFailed'), unexpectedErrorMessage(error, t)));
     }, [load, t, dialog]),
   );
 

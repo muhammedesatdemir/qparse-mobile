@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { unexpectedErrorMessage } from '../../src/i18n/errorMessage';
 import { useCallback, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -31,7 +32,7 @@ export default function DeckSummary() {
         const loaded = await getDeckWithQuestions(db, deckId);
         if (!loaded) return router.back();
         setData({ ...loaded, attempts: await listAttemptSummaries(db, deckId) });
-      })().catch((error: unknown) => dialog.error(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
+      })().catch((error: unknown) => dialog.error(t('loadFailed'), unexpectedErrorMessage(error, t)));
     }, [deckId, router, t, dialog]),
   );
 

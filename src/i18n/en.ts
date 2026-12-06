@@ -69,7 +69,7 @@ export const en = {
 
   // Import errors
   errPassword: 'This PDF is password-protected. Remove the password and try again.',
-  errNoText: 'This PDF has no text layer (it looks scanned). Scanned PDFs are not supported yet.',
+  errNoText: 'This PDF has no text layer (it looks scanned). Scanned PDFs can only be read in the Android app.',
   errInvalid: 'This file could not be read as a PDF. It may be corrupted.',
   errTimeout: 'Reading the PDF took too long. Try a smaller file.',
   errTooLarge: 'This PDF is larger than {mb} MB. Choose a smaller file.',

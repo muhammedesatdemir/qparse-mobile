@@ -32,7 +32,7 @@ function reuseUnchanged(previous: StoredQuestion[] | undefined, next: StoredQues
 /** Loads one attempt with its deck, answers and score, and exposes the mutations the quiz needs. */
 export function useQuiz(attemptId: number) {
   const [data, setData] = useState<QuizData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
     const db = await getDatabase();
@@ -52,7 +52,7 @@ export function useQuiz(attemptId: number) {
   }, [attemptId]);
 
   useEffect(() => {
-    reload().catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load the attempt.'));
+    reload().catch(() => setFailed(true));
   }, [reload]);
 
   const answer = useCallback(
@@ -69,5 +69,5 @@ export function useQuiz(attemptId: number) {
     await reload();
   }, [attemptId, reload]);
 
-  return { data, error, reload, answer, finish };
+  return { data, failed, reload, answer, finish };
 }

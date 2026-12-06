@@ -67,7 +67,7 @@ export const tr: Dictionary = {
   skip: 'Geç',
 
   errPassword: 'Bu PDF parola korumalı. Parolayı kaldırıp tekrar dene.',
-  errNoText: 'Bu PDF\'te metin katmanı yok (taranmış görünüyor). Taranmış PDF\'ler henüz desteklenmiyor.',
+  errNoText: 'Bu PDF\'te metin katmanı yok (taranmış görünüyor). Taranmış PDF\'ler yalnızca Android uygulamasında okunabilir.',
   errInvalid: 'Bu dosya PDF olarak okunamadı. Bozuk olabilir.',
   errTimeout: 'PDF\'i okumak çok uzun sürdü. Daha küçük bir dosya dene.',
   errTooLarge: 'Bu PDF {mb} MB\'tan büyük. Daha küçük bir dosya seç.',

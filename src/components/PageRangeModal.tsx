@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useI18n } from '../i18n/LocaleProvider';
 import { chunkSpans, defaultSpan, parseSpan } from '../pdf/pageRange';
 import type { PageSpan } from '../pdf/pageRange';
@@ -41,7 +41,7 @@ function RangeForm({ pageCount, onConfirm, onCancel }: { pageCount: number; onCo
 
   return (
     <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.card}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.card} keyboardShouldPersistTaps="handled" bounces={false}>
         <Text style={styles.title}>{t('ocrTitle')}</Text>
         <Text style={styles.message}>{t('ocrNotice', { n: pageCount })}</Text>
         <Text style={styles.hint}>{t('ocrHint')}</Text>
@@ -82,7 +82,7 @@ function RangeForm({ pageCount, onConfirm, onCancel }: { pageCount: number; onCo
           <Button title={t('cancel')} variant="secondary" flex onPress={onCancel} />
           <Button title={t('ocrScan')} flex disabled={!span} onPress={() => span && onConfirm(span)} />
         </View>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -106,7 +106,8 @@ function PageInput({ label, value, onChange }: { label: string; value: string; o
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(24,24,27,0.5)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  card: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 20, padding: space.xl, gap: space.md },
+  scroll: { width: '100%', maxWidth: 420, maxHeight: '92%', flexGrow: 0 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: space.xl, gap: space.md },
   title: { fontSize: font.heading, fontWeight: '700', color: colors.text, textAlign: 'center' },
   message: { fontSize: font.body, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   hint: { fontSize: font.small, lineHeight: 18, color: colors.faint, textAlign: 'center' },

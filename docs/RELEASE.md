@@ -2,11 +2,19 @@
 
 ## Build
 
+Development builds keep the INTERNET permission (Metro needs it). A release build removes it, so the OS itself
+guarantees that the app cannot open network connections (see `app.config.js`). Set `QSLICE_RELEASE=1` for the prebuild:
+
 ```
-npx expo prebuild --platform android
+QSLICE_RELEASE=1 npx expo prebuild --platform android      # PowerShell: $env:QSLICE_RELEASE='1'; npx expo prebuild --platform android
 cd android
-./gradlew bundleRelease
+./gradlew bundleRelease "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
 ```
+
+The larger Metaspace avoids a lint out-of-memory failure in `lintVitalAnalyzeRelease`. Run `prebuild` again without
+`QSLICE_RELEASE` before going back to `npx expo run:android`. `prebuild` also recreates `android/`, so restore `local.properties` afterwards.
+
+After the build, check the merged manifest (`android/app/build/intermediates/merged_manifests/release/`) for the absence of `INTERNET`.
 
 Output: `android/app/build/outputs/bundle/release/app-release.aab`.
 

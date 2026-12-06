@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, space } from '../theme/tokens';
 import { Button } from './Button';
@@ -61,7 +61,11 @@ export function DialogProvider({ children }: { children: ReactNode }) {
               <Ionicons name={look.icon} size={30} color={look.fg} />
             </View>
             <Text style={styles.title}>{options?.title}</Text>
-            {options?.message ? <Text style={styles.message}>{options.message}</Text> : null}
+            {options?.message ? (
+              <ScrollView style={styles.messageBox} bounces={false}>
+                <Text style={styles.message}>{options.message}</Text>
+              </ScrollView>
+            ) : null}
             <View style={actions.length > 2 ? styles.column : styles.row}>
               {actions.map((action) => (
                 <Button
@@ -94,6 +98,7 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 400, backgroundColor: '#FFFFFF', borderRadius: 20, padding: space.xl, alignItems: 'center', gap: space.md },
   iconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: font.heading, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  messageBox: { maxHeight: 240, alignSelf: 'stretch', flexGrow: 0 },
   message: { fontSize: font.body, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   row: { flexDirection: 'row', gap: space.md, alignSelf: 'stretch', marginTop: space.sm },
   column: { gap: space.sm, alignSelf: 'stretch', marginTop: space.sm },

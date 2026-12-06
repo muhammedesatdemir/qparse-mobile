@@ -34,7 +34,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
       style={({ pressed }) => [styles.base, { backgroundColor: bg, borderColor: border }, flex && styles.flex, (disabled || loading) && styles.disabled, pressed && pressedFeel]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Ionicons name={icon} size={20} color={fg} /> : null}
-      <Text style={[styles.title, { color: fg }]} numberOfLines={1}>{title}</Text>
+      <Text style={[styles.title, { color: fg }]} numberOfLines={2}>{title}</Text>
     </Pressable>
   );
 }
@@ -55,12 +55,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
     paddingHorizontal: space.md,
+    paddingVertical: space.xs,
     borderRadius: radius.md,
     borderWidth: 1,
   },
   flex: { flex: 1 },
   disabled: { opacity: 0.45 },
-  title: { fontSize: font.body, fontWeight: '600', flexShrink: 1 },
+  title: { fontSize: font.body, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
   iconPressed: { opacity: 0.55 },
   icon: { width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center' },
 });

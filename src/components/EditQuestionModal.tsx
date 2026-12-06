@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { unexpectedErrorMessage } from '../i18n/errorMessage';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { OptionLabel, ParsedOption } from '../core/parser/types';
@@ -52,7 +53,7 @@ function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; on
       onSaved();
       onClose();
     } catch (error) {
-      dialog.error(t('couldNotSaveQuestion'), error instanceof Error ? error.message : t('unknownError'));
+      dialog.error(t('couldNotSaveQuestion'), unexpectedErrorMessage(error, t));
     } finally {
       setSaving(false);
     }

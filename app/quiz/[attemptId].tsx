@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { unexpectedErrorMessage } from '../../src/i18n/errorMessage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -30,7 +31,7 @@ export default function QuizScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const dialog = useDialog();
-  const { data, error, reload, answer, finish } = useQuiz(Number(attemptId));
+  const { data, failed, reload, answer, finish } = useQuiz(Number(attemptId));
   const [view, setView] = useState<AttemptMode | null>(null);
   const [phaseOverride, setPhaseOverride] = useState<Phase | null>(null);
   const [index, setIndex] = useState(0);
@@ -40,7 +41,7 @@ export default function QuizScreen() {
   const [editing, setEditing] = useState<StoredQuestion | null>(null);
 
   const report = useCallback(
-    (title: string) => (e: unknown) => dialog.error(title, e instanceof Error ? e.message : t('unknownError')),
+    (title: string) => (e: unknown) => dialog.error(title, unexpectedErrorMessage(e, t)),
     [t, dialog],
   );
 
@@ -58,7 +59,7 @@ export default function QuizScreen() {
   );
   const edit = useCallback((question: StoredQuestion) => setEditing(question), []);
 
-  if (error) return <Screen><TopBar title="QSlice" onBack={() => router.back()} /><Text style={styles.centered}>{error}</Text></Screen>;
+  if (failed) return <Screen><TopBar title="QSlice" onBack={() => router.back()} /><Text style={styles.centered}>{t('loadFailed')}</Text></Screen>;
   if (!data) return <Screen><View style={styles.center}><ActivityIndicator color={colors.ink} /></View></Screen>;
 
   const { attempt, deck, questions, answers, summary } = data;

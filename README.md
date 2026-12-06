@@ -57,8 +57,8 @@ The generated `android/` folder is git-ignored (Expo CNG); `modules/qslice-ocr/`
 ## Release build (Android)
 
 ```
-npx expo prebuild --platform android      # regenerates android/ from app.json
-cd android && ./gradlew bundleRelease     # app/build/outputs/bundle/release/app-release.aab
+QSLICE_RELEASE=1 npx expo prebuild --platform android   # regenerates android/, drops the INTERNET permission
+cd android && ./gradlew bundleRelease                    # app/build/outputs/bundle/release/app-release.aab
 ```
 
 Release builds need your own upload keystore (never commit it): see `docs/RELEASE.md`.
@@ -77,10 +77,10 @@ React Native (Expo), TypeScript, `expo-sqlite`, pure-TypeScript parser, offline 
 | 3 | Expo Skeleton + SQLite | Done |
 | 4 | Offline PDF Bridge + Quiz UI | Done (4A import, 4B quiz UI, 4C paper & ink design, TR/EN, one-tap flow, welcome + sample test, 25 MB import limit) |
 | 5A | Native Android build + on-device OCR for scanned PDFs | Done |
-| 5B | Icon & splash, privacy policy, license, About screen, signed release `.aab` | Done (v1.0.0) |
+| 5B | Icon & splash, privacy policy, license, About screen, release `.aab` | Done (v1.0.0); upload keystore and Play Console upload pending |
 
 See [docs/SPEC.md](docs/SPEC.md) for the full specification and non-goals.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](LICENSE).
