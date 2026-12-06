@@ -1,0 +1,57 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, font, layout, radius, space } from '../theme/tokens';
+
+/** `missed` marks the correct option the user did not pick (or that was left unanswered). */
+export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'missed';
+
+const look: Record<OptionState, { bg: string; border: string; badge: string }> = {
+  idle: { bg: colors.card, border: colors.border, badge: colors.muted },
+  selected: { bg: colors.brandSoft, border: colors.brand, badge: colors.brand },
+  correct: { bg: colors.correctSoft, border: colors.correct, badge: colors.correct },
+  wrong: { bg: colors.wrongSoft, border: colors.wrong, badge: colors.wrong },
+  missed: { bg: colors.card, border: colors.correct, badge: colors.correct },
+};
+
+interface OptionRowProps {
+  label: string;
+  text: string;
+  state: OptionState;
+  onPress?: () => void;
+}
+
+export function OptionRow({ label, text, state, onPress }: OptionRowProps) {
+  const { bg, border, badge } = look[state];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: state === 'selected', disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={[styles.row, { backgroundColor: bg, borderColor: border }, state === 'missed' && styles.dashed]}
+    >
+      <View style={[styles.letter, { backgroundColor: badge }]}>
+        <Text style={styles.letterText}>{label}</Text>
+      </View>
+      <Text style={styles.text}>{text}</Text>
+      {state === 'correct' || state === 'missed' ? <Ionicons name="checkmark-circle" size={24} color={colors.correct} /> : null}
+      {state === 'wrong' ? <Ionicons name="close-circle" size={24} color={colors.wrong} /> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: layout.minTouch,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+  },
+  dashed: { borderStyle: 'dashed' },
+  letter: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  letterText: { color: colors.onBrand, fontWeight: '700' },
+  text: { flex: 1, fontSize: font.body, color: colors.text },
+});

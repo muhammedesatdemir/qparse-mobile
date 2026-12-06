@@ -18,11 +18,21 @@ export function dropRotated(items: RawTextItem[]): RawTextItem[] {
 
 /** Drops items whose baseline lies in the header or footer band (answer key text survives the footer). */
 export function cropMargins(items: RawTextItem[], pageHeight: number): RawTextItem[] {
+  const { footerKeepPattern, footerBleedZone, footerBleedFactor } = PARSER_CONFIG;
   const top = pageHeight * (1 - PARSER_CONFIG.headerFraction);
   const bottom = pageHeight * PARSER_CONFIG.footerFraction;
-  return items.filter(
-    (item) => item.y < top && (item.y > bottom || PARSER_CONFIG.footerKeepPattern.test(item.str)),
-  );
+  const lowZone = pageHeight * footerBleedZone;
+  const inFooter = (item: RawTextItem): boolean => item.y <= bottom && !footerKeepPattern.test(item.str);
+  const droppedFooter = items.filter(inFooter);
+
+  return items.filter((item) => {
+    if (item.y >= top || inFooter(item)) return false;
+    const bleeds =
+      item.y < lowZone &&
+      !footerKeepPattern.test(item.str) &&
+      droppedFooter.some((footer) => item.y - footer.y <= item.height * footerBleedFactor);
+    return !bleeds;
+  });
 }
 
 /** Pipeline step 1-2: whitespace-only items, rotated text, header/footer bands. */

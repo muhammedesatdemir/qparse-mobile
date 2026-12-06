@@ -28,6 +28,7 @@ export interface QuestionPatch {
   options?: ParsedOption[];
   correctOption?: OptionLabel | null;
   explanation?: string | null;
+  isCancelled?: boolean;
 }
 
 interface DeckRow {
@@ -130,7 +131,7 @@ export async function deleteDeck(db: DatabaseClient, deckId: number): Promise<vo
 
 /**
  * Applies a user correction to one question and marks it `edited`.
- * Past attempts keep the verdicts they recorded at the time.
+ * Changing the correct option re-scores answers already recorded for the question.
  */
 export async function updateQuestion(
   db: DatabaseClient,
@@ -145,16 +146,28 @@ export async function updateQuestion(
   const options = patch.options ?? current.options;
   const correctOption = patch.correctOption === undefined ? current.correctOption : patch.correctOption;
   const explanation = patch.explanation === undefined ? current.explanation : patch.explanation;
+  const isCancelled = patch.isCancelled ?? current.isCancelled;
 
   if (correctOption !== null && !options.some((option) => option.label === correctOption)) {
     throw new Error(`Correct option ${correctOption} is not among the question's options.`);
   }
-  await db.runAsync(
-    'UPDATE questions SET text = ?, options = ?, correct_option = ?, explanation = ?, edited = 1 WHERE id = ?',
-    text,
-    JSON.stringify(options),
-    correctOption,
-    explanation,
-    questionId,
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE questions SET text = ?, options = ?, correct_option = ?, explanation = ?, is_cancelled = ?, edited = 1 WHERE id = ?',
+      text,
+      JSON.stringify(options),
+      correctOption,
+      explanation,
+      isCancelled ? 1 : 0,
+      questionId,
+    );
+    // A corrected key also corrects the verdicts already recorded for this question.
+    if (correctOption !== current.correctOption) {
+      await db.runAsync(
+        'UPDATE attempt_answers SET is_correct = (selected_option = ?) WHERE question_id = ?',
+        correctOption,
+        questionId,
+      );
+    }
+  });
 }

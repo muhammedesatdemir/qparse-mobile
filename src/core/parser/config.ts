@@ -8,6 +8,13 @@ export const PARSER_CONFIG = {
    */
   headerFraction: 0.05,
   footerFraction: 0.04,
+  /**
+   * A line just above the footer band that touches a dropped footer line is the start of the same
+   * notice (e.g. the first line of a wrapped legal text). Only lines in the lowest `footerBleedZone`
+   * of the page qualify, and only within `footerBleedFactor` line heights of a dropped line.
+   */
+  footerBleedZone: 0.1,
+  footerBleedFactor: 1.6,
   /** Footer-band text that is still kept: compact answer key lines such as `1-A-(100001)`. */
   footerKeepPattern: /\(\d{4,}\)|s[ıiİI]ra\s*-\s*cevap/i,
   /** Items wider than this fraction of the page are full-width, not column text. */

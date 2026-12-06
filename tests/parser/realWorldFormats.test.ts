@@ -146,3 +146,22 @@ describe('compact inline answer key', () => {
     expect(result.questions[1]).toMatchObject({ correctOption: 'E', isUpdated: true });
   });
 });
+
+describe('footer notices', () => {
+  const H = PAGE_HEIGHT;
+  const line = (str: string, y: number) => textItem(str, 40, y);
+
+  it('drops the first line of a wrapped notice that starts just above the footer band', () => {
+    const items = [
+      line('E ) Last option of the page', 100),
+      line('Synthetic reuse notice, first line', 36), // above 4% (32), but touches the notice below
+      line('Synthetic reuse notice, second line', 24),
+    ];
+    expect(cropMargins(items, H).map((i) => i.str)).toEqual(['E ) Last option of the page']);
+  });
+
+  it('keeps body lines near the bottom when they are clearly separated from the footer', () => {
+    const items = [line('E ) Option near the bottom', 60), line('Page 3', 24)];
+    expect(cropMargins(items, H).map((i) => i.str)).toEqual(['E ) Option near the bottom']);
+  });
+});

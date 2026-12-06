@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseExam } from '../../src/core/parser';
 // Import modules directly: the barrel pulls in `expo-sqlite`, which needs React Native.
-import { finishAttempt, getAttemptSummary, listAttempts, recordAnswer, startAttempt } from '../../src/storage/attempts';
+import {
+  finishAttempt,
+  getAttempt,
+  getAttemptAnswers,
+  getAttemptSummary,
+  listAttemptSummaries,
+  listAttempts,
+  recordAnswer,
+  startAttempt,
+} from '../../src/storage/attempts';
 import type { DatabaseClient } from '../../src/storage/client';
 import {
   deleteDeck,
@@ -147,18 +156,28 @@ describe('updateQuestion', () => {
     await expect(updateQuestion(db, 9999, { text: 'x' })).rejects.toThrow(/not found/);
   });
 
-  it('judges later answers against the corrected key without touching past verdicts', async () => {
+  it('re-scores recorded answers when the correct option changes', async () => {
     const deckId = await saveStandardDeck();
     const target = (await getDeckWithQuestions(db, deckId))!.questions[0]!;
 
-    const before = await startAttempt(db, deckId, 'focus');
-    await recordAnswer(db, before, target.id, 'A');
-    await updateQuestion(db, target.id, { correctOption: 'B' });
-    const after = await startAttempt(db, deckId, 'focus');
-    await recordAnswer(db, after, target.id, 'A');
+    const attemptId = await startAttempt(db, deckId, 'focus');
+    await recordAnswer(db, attemptId, target.id, 'A');
+    expect((await getAttemptSummary(db, attemptId)).correct).toBe(1);
 
-    expect((await getAttemptSummary(db, before)).correct).toBe(1);
-    expect((await getAttemptSummary(db, after)).correct).toBe(0);
+    await updateQuestion(db, target.id, { correctOption: 'B' });
+    expect((await getAttemptSummary(db, attemptId)).correct).toBe(0);
+    expect((await getAttemptAnswers(db, attemptId))[0]).toMatchObject({ selectedOption: 'A', isCorrect: false });
+  });
+
+  it('removes a cancelled question from the score', async () => {
+    const deckId = await saveStandardDeck();
+    const [first] = (await getDeckWithQuestions(db, deckId))!.questions;
+    const attemptId = await startAttempt(db, deckId, 'list', 'exam');
+    await recordAnswer(db, attemptId, first!.id, 'A');
+    expect(await getAttemptSummary(db, attemptId)).toMatchObject({ total: 8, answered: 1, correct: 1 });
+
+    await updateQuestion(db, first!.id, { isCancelled: true });
+    expect(await getAttemptSummary(db, attemptId)).toMatchObject({ total: 7, answered: 0, correct: 0 });
   });
 });
 
@@ -197,7 +216,7 @@ describe('v1 -> v2 migration and explanations', () => {
     await migrate(old); // idempotent
 
     expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBe(3);
     const stored = (await getDeckWithQuestions(old, 1))!.questions[0];
     expect(stored).toMatchObject({ text: 'Old stem?', correctOption: 'A', explanation: null });
   });
@@ -217,5 +236,38 @@ describe('v1 -> v2 migration and explanations', () => {
     expect((await getDeckWithQuestions(db, deckId))!.questions[0]).toMatchObject({ explanation: 'Edited.', edited: true });
     await updateQuestion(db, first!.id, { explanation: null });
     expect((await getDeckWithQuestions(db, deckId))!.questions[0]?.explanation).toBeNull();
+  });
+});
+
+describe('attempt styles and score lists', () => {
+  it('stores the attempt style and lists scored attempts newest first', async () => {
+    const deckId = await saveStandardDeck();
+    const { questions } = (await getDeckWithQuestions(db, deckId))!;
+
+    const practice = await startAttempt(db, deckId, 'focus');
+    await recordAnswer(db, practice, questions[0]!.id, 'A');
+    await finishAttempt(db, practice);
+    const exam = await startAttempt(db, deckId, 'list', 'exam');
+
+    expect(await getAttempt(db, exam)).toMatchObject({ style: 'exam', mode: 'list', finishedAt: null });
+    expect(await getAttempt(db, practice)).toMatchObject({ style: 'practice' });
+    expect(await getAttempt(db, 999)).toBeNull();
+
+    const scored = await listAttemptSummaries(db, deckId);
+    expect(scored.map((a) => a.id)).toEqual([exam, practice]);
+    expect(scored[1]).toMatchObject({ total: 8, answered: 1, correct: 1, incorrect: 0 });
+    expect(scored[0]).toMatchObject({ answered: 0, correct: 0 });
+    expect(await getAttemptAnswers(db, practice)).toEqual([
+      { questionId: questions[0]!.id, selectedOption: 'A', isCorrect: true },
+    ]);
+  });
+
+  it('upgrades a v2 database to v3 with the default style', async () => {
+    const old = createMemoryClient();
+    await migrate(old, 2);
+    await old.runAsync("INSERT INTO decks (title, source_name, question_count, created_at) VALUES ('Old', 'old.pdf', 1, 'then')");
+    await old.runAsync("INSERT INTO attempts (deck_id, mode, started_at) VALUES (1, 'focus', 'then')");
+    await migrate(old);
+    expect(await getAttempt(old, 1)).toMatchObject({ style: 'practice' });
   });
 });

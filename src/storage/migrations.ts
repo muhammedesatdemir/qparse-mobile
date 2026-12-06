@@ -45,6 +45,8 @@ const MIGRATIONS: string[] = [
   `,
   // v2: inline solution text of a question.
   'ALTER TABLE questions ADD COLUMN explanation TEXT;',
+  // v3: practice (instant feedback) or exam (hidden until finished) attempts.
+  "ALTER TABLE attempts ADD COLUMN style TEXT NOT NULL DEFAULT 'practice' CHECK (style IN ('practice','exam'));",
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

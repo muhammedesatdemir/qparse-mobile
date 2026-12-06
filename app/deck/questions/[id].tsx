@@ -1,0 +1,45 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, FlatList, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EditQuestionModal } from '../../../src/components/EditQuestionModal';
+import { QuestionCard } from '../../../src/components/QuestionCard';
+import { Screen } from '../../../src/components/Screen';
+import { TopBar } from '../../../src/components/TopBar';
+import { getDatabase, getDeckWithQuestions } from '../../../src/storage';
+import type { Deck, StoredQuestion } from '../../../src/storage';
+import { space } from '../../../src/theme/tokens';
+
+/** Read-only list of parsed questions with the detected answer, plus quick fixes. */
+export default function ReviewQuestions() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [data, setData] = useState<{ deck: Deck; questions: StoredQuestion[] } | null>(null);
+  const [editing, setEditing] = useState<StoredQuestion | null>(null);
+
+  const load = useCallback(async () => {
+    setData(await getDeckWithQuestions(await getDatabase(), Number(id)));
+  }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load().catch((error: unknown) => Alert.alert('Could not load questions', error instanceof Error ? error.message : 'Unknown error.'));
+    }, [load]),
+  );
+
+  return (
+    <Screen>
+      <TopBar title="Review questions" subtitle={data?.deck.title} onBack={() => router.back()} />
+      <FlatList
+        data={data?.questions ?? []}
+        keyExtractor={(question) => String(question.id)}
+        contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
+        renderItem={({ item }) => <QuestionCard question={item} selected={null} reveal onEdit={() => setEditing(item)} />}
+      />
+      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ list: { padding: space.lg, gap: space.lg } });

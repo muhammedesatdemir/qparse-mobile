@@ -12,6 +12,10 @@
     "android": {
       "package": "com.qslice.app"
     },
-    "plugins": ["expo-router", "expo-sqlite"]
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font"
+    ]
   }
 }
