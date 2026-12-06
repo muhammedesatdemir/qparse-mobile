@@ -40,8 +40,10 @@ export interface ParsedQuestion {
   number: number;
   text: string;
   options: ParsedOption[];
-  /** `null` when unknown (no key entry) or when the question was cancelled. */
+  /** `null` when unknown (no key entry or inline answer) or when the question was cancelled. */
   correctOption: OptionLabel | null;
+  /** Inline solution text (`Çözüm :` block) with HTML removed, or `null`. */
+  explanation: string | null;
   /** The answer key footnotes changed this question's answer. */
   isUpdated: boolean;
   /** The answer key footnotes cancelled this question. */

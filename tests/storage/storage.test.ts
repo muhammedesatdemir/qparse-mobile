@@ -182,3 +182,40 @@ describe('deleteDeck', () => {
     expect((await listAttempts(db, kept)).map((a) => a.id)).toEqual([keptAttempt]);
   });
 });
+
+describe('v1 -> v2 migration and explanations', () => {
+  it('upgrades an existing v1 database in place and keeps its rows', async () => {
+    const old = createMemoryClient();
+    await migrate(old, 1);
+    await old.runAsync("INSERT INTO decks (title, source_name, question_count, created_at) VALUES ('Old', 'old.pdf', 1, 'then')");
+    await old.runAsync(
+      "INSERT INTO questions (deck_id, number, text, options, correct_option) VALUES (1, 1, 'Old stem?', '[]', 'A')",
+    );
+    expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(1);
+
+    await migrate(old);
+    await migrate(old); // idempotent
+
+    expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(SCHEMA_VERSION);
+    expect(SCHEMA_VERSION).toBe(2);
+    const stored = (await getDeckWithQuestions(old, 1))!.questions[0];
+    expect(stored).toMatchObject({ text: 'Old stem?', correctOption: 'A', explanation: null });
+  });
+
+  it('saves, reads and edits the explanation of a question', async () => {
+    const exam = parseExam(standardExamPages());
+    const withSolution = {
+      ...exam,
+      questions: exam.questions.map((q) => (q.number === 1 ? { ...q, explanation: 'Step one.\nStep two.' } : q)),
+    };
+    const deckId = await saveParsedExam(db, withSolution, 'sample.pdf');
+    const [first, second] = (await getDeckWithQuestions(db, deckId))!.questions;
+    expect(first?.explanation).toBe('Step one.\nStep two.');
+    expect(second?.explanation).toBeNull();
+
+    await updateQuestion(db, first!.id, { explanation: 'Edited.' });
+    expect((await getDeckWithQuestions(db, deckId))!.questions[0]).toMatchObject({ explanation: 'Edited.', edited: true });
+    await updateQuestion(db, first!.id, { explanation: null });
+    expect((await getDeckWithQuestions(db, deckId))!.questions[0]?.explanation).toBeNull();
+  });
+});

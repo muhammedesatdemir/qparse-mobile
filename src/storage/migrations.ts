@@ -43,18 +43,20 @@ const MIGRATIONS: string[] = [
   CREATE INDEX idx_attempts_deck ON attempts(deck_id);
   CREATE INDEX idx_attempt_answers_question ON attempt_answers(question_id);
   `,
+  // v2: inline solution text of a question.
+  'ALTER TABLE questions ADD COLUMN explanation TEXT;',
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
-/** Brings the database to the latest schema. Safe to call on every launch. */
-export async function migrate(db: DatabaseClient): Promise<void> {
+/** Brings the database to the latest schema (or to `target`, for tests). Safe to call on every launch. */
+export async function migrate(db: DatabaseClient, target: number = SCHEMA_VERSION): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
-  if (current >= SCHEMA_VERSION) return;
+  if (current >= target) return;
 
   await db.withTransactionAsync(async () => {
-    for (let version = current; version < SCHEMA_VERSION; version++) {
+    for (let version = current; version < target; version++) {
       await db.execAsync(MIGRATIONS[version] ?? '');
       await db.execAsync(`PRAGMA user_version = ${version + 1}`);
     }

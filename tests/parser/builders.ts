@@ -56,8 +56,8 @@ export function twoColumnPage(pageNumber: number, left: string[], right: string[
   return page(pageNumber, [...block(left, LEFT_X), ...block(right, RIGHT_X)]);
 }
 
-export function singleColumnPage(pageNumber: number, lines: string[]): RawPage {
-  return page(pageNumber, block(lines, LEFT_X));
+export function singleColumnPage(pageNumber: number, lines: string[], topY: number = TOP_Y): RawPage {
+  return page(pageNumber, block(lines, LEFT_X, topY));
 }
 
 export function blankPage(pageNumber: number): RawPage {

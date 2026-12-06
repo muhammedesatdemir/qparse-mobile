@@ -2,9 +2,14 @@
 export const PARSER_CONFIG = {
   /** Text rotated or skewed by more than this many degrees is dropped (watermarks). */
   maxTiltDegrees: 1,
-  /** Fraction of page height treated as header band (top) and footer band (bottom). */
-  headerFraction: 0.07,
-  footerFraction: 0.06,
+  /**
+   * Fraction of page height treated as header band (top) and footer band (bottom).
+   * Real pages start body text as high as ~94% of the page height, so the header band stays thin.
+   */
+  headerFraction: 0.05,
+  footerFraction: 0.04,
+  /** Footer-band text that is still kept: compact answer key lines such as `1-A-(100001)`. */
+  footerKeepPattern: /\(\d{4,}\)|s[ıiİI]ra\s*-\s*cevap/i,
   /** Items wider than this fraction of the page are full-width, not column text. */
   wideItemFraction: 0.6,
   /** The column gutter's center must fall inside this fraction range of page width. */

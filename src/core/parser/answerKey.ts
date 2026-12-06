@@ -9,6 +9,11 @@ const UPDATE_RE = /^(\d{1,3})\s*[.)]\s*soru\S*\s+cevab\S*\s+([A-E])\s+olarak\s+g
 /** e.g. "4. soru iptal edilmiştir" */
 const CANCEL_RE = /^(\d{1,3})\s*[.)]\s*soru\S*\s+[iİ]ptal\s+ed[iİ]l\S*/i;
 
+/** Compact inline key entry: `12-C-(100012)`. The number may be split from the letter by a line break. */
+const COMPACT_ENTRY = /(\d{1,3})\s*-\s*([A-E])\s*-\s*\(\d+\)/g;
+const COMPACT_HEADER_RE = /s[ıiİI]ra\s*-\s*cevap/i;
+const COMPACT_ENTRY_START_RE = /\d{1,3}\s*-\s*[A-E]\s*-\s*\(\d+\)/;
+
 const NUMBER_CELL_RE = /^\d{1,3}$/;
 const LETTER_CELL_RE = /^[A-E]$/;
 const DEFAULT_TOLERANCE = 20;
@@ -18,6 +23,8 @@ export interface AnswerKey {
   updated: Map<number, OptionLabel>;
   cancelled: Set<number>;
 }
+
+export const emptyAnswerKey = (): AnswerKey => ({ answers: new Map(), updated: new Map(), cancelled: new Set() });
 
 const centerX = (item: RawTextItem): number => item.x + item.width / 2;
 const allMatch = (row: RawTextItem[], re: RegExp): boolean => row.every((item) => re.test(item.str.trim()));
@@ -30,6 +37,14 @@ function cellTolerance(numbers: RawTextItem[]): number {
     pitch = Math.min(pitch, (centers[i] ?? 0) - (centers[i - 1] ?? 0));
   }
   return Number.isFinite(pitch) ? pitch / 2 : DEFAULT_TOLERANCE;
+}
+
+function setAnswer(key: AnswerKey, number: number, letter: string, warnings: string[]): void {
+  if (key.answers.has(number)) {
+    warnings.push(`Duplicate answer key entry for question ${number}.`);
+  } else {
+    key.answers.set(number, letter as OptionLabel);
+  }
 }
 
 /** A numbers row directly above a letters row; match each number to the letter under it. */
@@ -50,19 +65,24 @@ function readTable(items: RawTextItem[], key: AnswerKey, warnings: string[]): vo
 
       if (!nearest || nearest.distance > tolerance) {
         warnings.push(`No answer found under question ${number} in the answer key.`);
-      } else if (key.answers.has(number)) {
-        warnings.push(`Duplicate answer key entry for question ${number}.`);
       } else {
-        key.answers.set(number, nearest.letter.str.trim() as OptionLabel);
+        setAnswer(key, number, nearest.letter.str.trim(), warnings);
       }
     }
     i++; // the letters row is consumed
   }
 }
 
-/** Footnotes below the table: answer updates and cancellations. */
-function readFootnotes(items: RawTextItem[], key: AnswerKey): void {
-  for (const line of buildLines(items)) {
+/** Compact inline entries such as `1-A-(100001) 2-B-(100002)`, even when wrapped across lines. */
+function readCompactEntries(lines: string[], key: AnswerKey, warnings: string[]): void {
+  for (const match of lines.join(' ').matchAll(COMPACT_ENTRY)) {
+    setAnswer(key, Number(match[1]), match[2] ?? '', warnings);
+  }
+}
+
+/** Footnotes below the key: answer updates and cancellations. */
+function readFootnotes(lines: string[], key: AnswerKey): void {
+  for (const line of lines) {
     const update = UPDATE_RE.exec(line);
     if (update) {
       key.updated.set(Number(update[1]), (update[2] ?? '').toUpperCase() as OptionLabel);
@@ -73,13 +93,34 @@ function readFootnotes(items: RawTextItem[], key: AnswerKey): void {
   }
 }
 
-/** `regions` holds the answer-key items of each key page, already filtered. */
-export function parseAnswerKey(regions: RawTextItem[][]): { key: AnswerKey; warnings: string[] } {
-  const key: AnswerKey = { answers: new Map(), updated: new Map(), cancelled: new Set() };
+/**
+ * Index of the first body line that belongs to a compact inline answer key, or -1.
+ * Everything from there on is key text, never question text.
+ */
+export function findCompactKeyStart(lines: string[]): number {
+  return lines.findIndex((line, i) => {
+    if (COMPACT_HEADER_RE.test(line) || COMPACT_ENTRY_START_RE.test(line)) return true;
+    return /^\d{1,3}\s*-$/.test(line) && /^[A-E]\s*-\s*\(\d+\)/.test(lines[i + 1] ?? '');
+  });
+}
+
+/**
+ * `regions` holds the answer-key items of each key page (table layout, already filtered).
+ * `compactLines` holds body lines from a compact inline key, if any.
+ */
+export function parseAnswerKey(
+  regions: RawTextItem[][],
+  compactLines: string[] = [],
+): { key: AnswerKey; warnings: string[] } {
+  const key = emptyAnswerKey();
   const warnings: string[] = [];
   for (const region of regions) {
+    const lines = buildLines(region);
     readTable(region, key, warnings);
-    readFootnotes(region, key);
+    readCompactEntries(lines, key, warnings);
+    readFootnotes(lines, key);
   }
+  readCompactEntries(compactLines, key, warnings);
+  readFootnotes(compactLines, key);
   return { key, warnings };
 }

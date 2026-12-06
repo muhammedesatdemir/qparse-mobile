@@ -20,30 +20,42 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
 ## Pipeline (module per stage)
 
 1. **`filters.ts` - rotation.** Drop items whose `transform` shows rotation or skew above
-   `maxTiltDegrees`. Removes diagonal watermarks before they pollute lines.
-2. **`filters.ts` - margins.** Drop items in the header and footer bands (fractions of
-   page height).
+   `maxTiltDegrees` (diagonal watermarks).
+2. **`filters.ts` - margins.** Header band is the top 5% of the page height, footer band the
+   bottom 4% (baseline based). Real pages start body text near 94% of the height, so keep the
+   header band thin. Footer-band text matching `footerKeepPattern` (compact answer key lines
+   with `(100001)`-style ids) survives; copyright or page-number lines do not.
 3. **`columns.ts` - XY-Cut.** Project item X-extents, find the widest empty strip near the
    page middle. Gutter found: full-width items above, left column, right column, remaining
    full-width items. No gutter: single group (silent fallback).
 4. **`lines.ts` - lines.** Group by baseline within a tolerance, sort by X, add a space only
    at real gaps, NFC-normalize (Turkish letters).
-5. **`questionParser.ts` - state machine** (`seekQuestion`, `inStem`, `inOption`).
-   - A question marker (`N.` / `N)`) is accepted only if `N` is the next expected number,
-     the current question already has options, and lookahead shows option `A)` comes next
-     (no same-number marker first). This rejects "1923.", "2. aşama" and numbered wrap lines.
-   - Option markers `A)`-`E)` are accepted only in order. Anything else is continuation text.
-     Roman numeral premises (`I.`, `IV.`) are stem text.
-6. **`answerKey.ts` - key.** Everything from the `CEVAP ANAHTARI` heading down (and all later
-   pages) is key region, not question flow. Match a numbers row to the letters row below it
-   by X-center alignment. Read footnotes below the table: answer updates and cancellations.
-7. **`index.ts` - merge.** Apply overrides (cancelled wins), warn on missing key entries,
-   key letters that are not parsed options, and key entries for unknown questions.
+5. **`answerKey.ts` - compact key split.** Body lines from the first compact key line
+   (`Sıra-Cevap-...` header or `1-A-(100001)` entry, even when `9-` / `A-(100009)` wrap) onward
+   are key text and never reach the question parser.
+6. **`questionParser.ts` - state machine** (`seekQuestion`, `inStem`, `inOption`,
+   `inExplanation`, `closed`).
+   - Question markers: `1.`, `1)`, `1 )`. Option markers: `A)`, `A )`; an empty option text is
+     valid and continues on the next lines. Roman numeral premises (`I.`, `IV.`) are stem text.
+   - A question marker is accepted only if `N` is the next expected number, the current question
+     already has options (or a solution), and lookahead shows option `A)` comes next before any
+     same-number marker. This rejects "1923.", "2. aşama" and numbered wrap lines.
+   - Options are accepted only in `A`-`E` order.
+   - `Çözüm :` (case-insensitive) starts the explanation; it never joins an option. Known HTML
+     tags are stripped, `<br>` becomes a line break.
+   - `Doğru cevap X şıkkıdır.` sets `correctOption` and closes the block; later stray lines are
+     dropped until the next question.
+7. **`answerKey.ts` - key.** Table key: everything from the `CEVAP ANAHTARI` heading down is key
+   region; match a numbers row to the letters row below by X-center. Compact key: regex over the
+   joined key lines. Footnotes: answer updates and cancellations.
+8. **`index.ts` - merge.** Priority: footnote update > key table/compact key > inline answer.
+   Cancelled wins. Warn on missing key entries, letters outside the options, inline/key
+   disagreement, and key entries for unknown questions.
 
 ## Known Limits (v1)
 
 - Expects one text item per key table cell and one line per footnote.
-- Footnote and heading phrases are Turkish; keep them in the regex constants in `answerKey.ts`.
+- Footnote, heading, `Çözüm` and `Doğru cevap` phrases are Turkish; keep them in the regex constants.
 - A question with zero options swallows the next question (it has no `A)` to anchor on);
   the missing options are reported in warnings.
 
@@ -58,7 +70,7 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
 - Every behavior change needs a Vitest test in the same task (`tests/parser/`).
 - Build fixtures from synthetic `RawPage` data via `tests/parser/builders.ts`; synthetic PDFs
   go in `tests/fixtures/synthetic/` only.
-- Keep covering: watermark removal, header/footer crop, two-column and single-column
+- Keep covering: watermark removal, header/footer crop (94% first line, footer key lines), spaced markers, split option lines, inline solutions, compact keys, two-column and single-column
   fallback, in-text numbers, Roman premises, Turkish characters, key alignment,
   footnote override and cancellation, blank page, missing option, missing key.
 - Fixture text is made-up placeholder content. Never use real questions or institution names.

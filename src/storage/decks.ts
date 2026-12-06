@@ -16,6 +16,8 @@ export interface StoredQuestion {
   text: string;
   options: ParsedOption[];
   correctOption: OptionLabel | null;
+  /** Inline solution text, if the PDF had one. */
+  explanation: string | null;
   isCancelled: boolean;
   /** True once the user has corrected this question in the app. */
   edited: boolean;
@@ -25,6 +27,7 @@ export interface QuestionPatch {
   text?: string;
   options?: ParsedOption[];
   correctOption?: OptionLabel | null;
+  explanation?: string | null;
 }
 
 interface DeckRow {
@@ -42,6 +45,7 @@ interface QuestionRow {
   text: string;
   options: string;
   correct_option: OptionLabel | null;
+  explanation: string | null;
   is_cancelled: number;
   edited: number;
 }
@@ -61,6 +65,7 @@ const toQuestion = (row: QuestionRow): StoredQuestion => ({
   text: row.text,
   options: JSON.parse(row.options) as ParsedOption[],
   correctOption: row.correct_option,
+  explanation: row.explanation,
   isCancelled: row.is_cancelled === 1,
   edited: row.edited === 1,
 });
@@ -86,12 +91,13 @@ export async function saveParsedExam(
 
     for (const q of exam.questions) {
       await db.runAsync(
-        'INSERT INTO questions (deck_id, number, text, options, correct_option, is_cancelled) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO questions (deck_id, number, text, options, correct_option, explanation, is_cancelled) VALUES (?, ?, ?, ?, ?, ?, ?)',
         deckId,
         q.number,
         q.text,
         JSON.stringify(q.options),
         q.correctOption,
+        q.explanation,
         q.isCancelled ? 1 : 0,
       );
     }
@@ -138,15 +144,17 @@ export async function updateQuestion(
   const text = patch.text ?? current.text;
   const options = patch.options ?? current.options;
   const correctOption = patch.correctOption === undefined ? current.correctOption : patch.correctOption;
+  const explanation = patch.explanation === undefined ? current.explanation : patch.explanation;
 
   if (correctOption !== null && !options.some((option) => option.label === correctOption)) {
     throw new Error(`Correct option ${correctOption} is not among the question's options.`);
   }
   await db.runAsync(
-    'UPDATE questions SET text = ?, options = ?, correct_option = ?, edited = 1 WHERE id = ?',
+    'UPDATE questions SET text = ?, options = ?, correct_option = ?, explanation = ?, edited = 1 WHERE id = ?',
     text,
     JSON.stringify(options),
     correctOption,
+    explanation,
     questionId,
   );
 }

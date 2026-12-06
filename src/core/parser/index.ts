@@ -1,4 +1,4 @@
-import { KEY_HEADING_RE, parseAnswerKey } from './answerKey';
+import { KEY_HEADING_RE, findCompactKeyStart, parseAnswerKey } from './answerKey';
 import type { AnswerKey } from './answerKey';
 import { splitColumns } from './columns';
 import { filterPageItems } from './filters';
@@ -8,6 +8,10 @@ import type { ParsedExam, ParsedQuestion, RawPage, RawTextItem } from './types';
 
 export * from './types';
 
+/**
+ * Answer priority: footnote update > key table > inline "Doğru cevap" line.
+ * Cancelled questions have no answer.
+ */
 function applyKey(question: ParsedQuestion, key: AnswerKey): ParsedQuestion {
   const { number, options } = question;
   if (key.cancelled.has(number)) {
@@ -15,14 +19,18 @@ function applyKey(question: ParsedQuestion, key: AnswerKey): ParsedQuestion {
   }
 
   const updated = key.updated.get(number);
-  const answer = updated ?? key.answers.get(number) ?? null;
+  const fromKey = key.answers.get(number);
+  const answer = updated ?? fromKey ?? question.correctOption;
   const warnings = [...question.warnings];
   if (!answer) {
     warnings.push(`Question ${number} has no answer key entry.`);
   } else if (!options.some((option) => option.label === answer)) {
     warnings.push(`Question ${number}: correct option ${answer} is not among the parsed options.`);
   }
-  return { ...question, correctOption: answer, isUpdated: updated !== undefined, warnings };
+  if (!updated && fromKey && question.correctOption && fromKey !== question.correctOption) {
+    warnings.push(`Question ${number}: inline answer ${question.correctOption} differs from answer key ${fromKey}.`);
+  }
+  return { ...question, correctOption: answer ?? null, isUpdated: updated !== undefined, warnings };
 }
 
 /** Never throws on bad layout; problems are reported through `warnings`. */
@@ -50,25 +58,35 @@ export function parseExam(pages: RawPage[]): ParsedExam {
     for (const group of splitColumns(body, page.width)) bodyLines.push(...buildLines(group));
   }
 
-  const { questions: parsed, preamble } = parseQuestions(bodyLines);
+  // A compact inline key (`1-A-(100001) ...`) may follow the last question without a heading.
+  const compactStart = findCompactKeyStart(bodyLines);
+  const questionLines = compactStart >= 0 ? bodyLines.slice(0, compactStart) : bodyLines;
+  const compactLines = compactStart >= 0 ? bodyLines.slice(compactStart) : [];
+
+  const { questions: parsed, preamble } = parseQuestions(questionLines);
   if (parsed.length === 0) warnings.push('No questions were found.');
 
   let questions = parsed;
-  let hasAnswerKey = false;
-  if (keyRegions.length === 0) {
-    warnings.push('Answer key not found; correct options are unknown.');
-  } else {
-    const { key, warnings: keyWarnings } = parseAnswerKey(keyRegions);
+  const hasKeySource = keyRegions.length > 0 || compactLines.length > 0;
+  if (hasKeySource) {
+    const { key, warnings: keyWarnings } = parseAnswerKey(keyRegions, compactLines);
     warnings.push(...keyWarnings);
-    hasAnswerKey = key.answers.size > 0;
-    if (!hasAnswerKey) warnings.push('Answer key heading found, but no answers could be read.');
-
     questions = parsed.map((question) => applyKey(question, key));
+
     const known = new Set(parsed.map((question) => question.number));
     const referenced = [...key.answers.keys(), ...key.updated.keys(), ...key.cancelled];
     for (const number of new Set(referenced)) {
       if (!known.has(number)) warnings.push(`Answer key refers to question ${number}, which was not parsed.`);
     }
+  }
+
+  const hasAnswerKey = questions.some((question) => question.correctOption !== null);
+  if (!hasAnswerKey) {
+    warnings.push(
+      hasKeySource
+        ? 'Answer key found, but no answers could be read.'
+        : 'Answer key not found; correct options are unknown.',
+    );
   }
 
   return {

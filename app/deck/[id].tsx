@@ -66,6 +66,12 @@ function QuestionCard({ question }: { question: StoredQuestion }) {
           </Text>
         );
       })}
+      {question.explanation !== null && (
+        <View style={styles.explanation}>
+          <Text style={styles.explanationTitle}>Solution</Text>
+          <Text>{question.explanation}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -78,5 +84,7 @@ const styles = StyleSheet.create({
   stem: { fontSize: 16, fontWeight: '600' },
   badge: { color: '#b9770e', fontWeight: '600' },
   option: { color: '#333' },
+  explanation: { marginTop: 4, padding: 10, borderRadius: 8, backgroundColor: '#f2f6fc', gap: 2 },
+  explanationTitle: { fontWeight: '700', color: '#1f6feb' },
   correct: { color: '#1e8449', fontWeight: '700' },
 });
