@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, font, layout, radius, space } from '../theme/tokens';
 
@@ -7,7 +8,7 @@ export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'missed';
 
 const look: Record<OptionState, { bg: string; border: string; badge: string }> = {
   idle: { bg: colors.card, border: colors.border, badge: colors.muted },
-  selected: { bg: colors.brandSoft, border: colors.brand, badge: colors.brand },
+  selected: { bg: colors.tint, border: colors.ink, badge: colors.ink },
   correct: { bg: colors.correctSoft, border: colors.correct, badge: colors.correct },
   wrong: { bg: colors.wrongSoft, border: colors.wrong, badge: colors.wrong },
   missed: { bg: colors.card, border: colors.correct, badge: colors.correct },
@@ -17,17 +18,18 @@ interface OptionRowProps {
   label: string;
   text: string;
   state: OptionState;
-  onPress?: () => void;
+  /** Receives `label`; keep the reference stable so memoization holds. */
+  onPress?: (label: string) => void;
 }
 
-export function OptionRow({ label, text, state, onPress }: OptionRowProps) {
+export const OptionRow = memo(function OptionRow({ label, text, state, onPress }: OptionRowProps) {
   const { bg, border, badge } = look[state];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: state === 'selected', disabled: !onPress }}
       disabled={!onPress}
-      onPress={onPress}
+      onPress={onPress ? () => onPress(label) : undefined}
       style={[styles.row, { backgroundColor: bg, borderColor: border }, state === 'missed' && styles.dashed]}
     >
       <View style={[styles.letter, { backgroundColor: badge }]}>
@@ -38,7 +40,7 @@ export function OptionRow({ label, text, state, onPress }: OptionRowProps) {
       {state === 'wrong' ? <Ionicons name="close-circle" size={24} color={colors.wrong} /> : null}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {
@@ -52,6 +54,6 @@ const styles = StyleSheet.create({
   },
   dashed: { borderStyle: 'dashed' },
   letter: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  letterText: { color: colors.onBrand, fontWeight: '700' },
+  letterText: { color: colors.onInk, fontWeight: '700' },
   text: { flex: 1, fontSize: font.body, color: colors.text },
 });

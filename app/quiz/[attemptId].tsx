@@ -1,8 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActionSheet } from '../../src/components/ActionSheet';
 import { AttemptSummaryCard } from '../../src/components/AttemptSummaryCard';
+import { Banner } from '../../src/components/Banner';
 import { Button, IconButton } from '../../src/components/Button';
 import { EditQuestionModal } from '../../src/components/EditQuestionModal';
 import { QuestionCard } from '../../src/components/QuestionCard';
@@ -10,81 +13,100 @@ import { QuestionNavigator } from '../../src/components/QuestionNavigator';
 import { BottomBar, Screen } from '../../src/components/Screen';
 import { TopBar } from '../../src/components/TopBar';
 import type { OptionLabel } from '../../src/core/parser/types';
+import { useI18n } from '../../src/i18n/LocaleProvider';
+import { answerHaptic } from '../../src/quiz/haptics';
 import { isRevealed, questionStatus } from '../../src/quiz/status';
 import { useQuiz } from '../../src/quiz/useQuiz';
-import type { QuizData } from '../../src/quiz/useQuiz';
 import { getDatabase, startAttempt } from '../../src/storage';
 import type { AttemptMode, StoredQuestion } from '../../src/storage';
 import { colors, font, layout, radius, space } from '../../src/theme/tokens';
 
 type Phase = 'quiz' | 'summary' | 'review';
 
-const report = (title: string) => (error: unknown) =>
-  Alert.alert(title, error instanceof Error ? error.message : 'Something went wrong.');
-
 export default function QuizScreen() {
-  const { attemptId } = useLocalSearchParams<{ attemptId: string }>();
+  const { attemptId, imported } = useLocalSearchParams<{ attemptId: string; imported?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const { data, error, reload, answer, finish } = useQuiz(Number(attemptId));
   const [view, setView] = useState<AttemptMode | null>(null);
   const [phaseOverride, setPhaseOverride] = useState<Phase | null>(null);
   const [index, setIndex] = useState(0);
   const [navigatorOpen, setNavigatorOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [editing, setEditing] = useState<StoredQuestion | null>(null);
 
-  if (error) return <Screen><TopBar title="Quiz" onBack={() => router.back()} /><Text style={styles.centered}>{error}</Text></Screen>;
-  if (!data) return <Screen><View style={styles.center}><ActivityIndicator color={colors.brand} /></View></Screen>;
+  const report = useCallback(
+    (title: string) => (e: unknown) => Alert.alert(title, e instanceof Error ? e.message : t('unknownError')),
+    [t],
+  );
+
+  // Stable for every card: the style is fixed for an attempt, so a ref avoids re-creating this per answer.
+  const style = data?.attempt.style;
+  const select = useCallback(
+    (question: StoredQuestion, option: OptionLabel) => {
+      answer(question.id, option)
+        .then((isCorrect) => {
+          if (style === 'practice' && question.correctOption !== null) answerHaptic(isCorrect);
+        })
+        .catch(report(t('couldNotSave')));
+    },
+    [answer, report, style, t],
+  );
+  const edit = useCallback((question: StoredQuestion) => setEditing(question), []);
+
+  if (error) return <Screen><TopBar title="QSlice" onBack={() => router.back()} /><Text style={styles.centered}>{error}</Text></Screen>;
+  if (!data) return <Screen><View style={styles.center}><ActivityIndicator color={colors.ink} /></View></Screen>;
 
   const { attempt, deck, questions, answers, summary } = data;
   const phase: Phase = phaseOverride ?? (attempt.finishedAt ? 'summary' : 'quiz');
   const currentView = view ?? attempt.mode;
   const showAll = phase !== 'quiz';
   const revealedFor = (q: StoredQuestion) => isRevealed(attempt.style, answers.has(q.id), showAll);
+  const missingAnswers = questions.filter((q) => !q.isCancelled && q.correctOption === null).length;
+  const showBanner = imported === '1' && !bannerDismissed && missingAnswers > 0 && phase === 'quiz';
 
-  const select = (q: StoredQuestion, option: OptionLabel) => answer(q.id, option).catch(report('Could not save answer'));
-  const cardFor = (q: StoredQuestion, interactive: boolean) => (
-    <QuestionCard
-      question={q}
-      selected={answers.get(q.id)?.selectedOption ?? null}
-      reveal={revealedFor(q)}
-      onSelect={interactive && !revealedFor(q) ? (option) => void select(q, option) : undefined}
-      onEdit={() => setEditing(q)}
-    />
-  );
+  const cardFor = (q: StoredQuestion, interactive: boolean) => {
+    const reveal = revealedFor(q);
+    return (
+      <QuestionCard
+        question={q}
+        selected={answers.get(q.id)?.selectedOption ?? null}
+        reveal={reveal}
+        onSelect={interactive && !reveal ? select : undefined}
+        onEdit={edit}
+      />
+    );
+  };
 
+  const toDeck = () => router.dismissTo(`/deck/${deck.id}`);
   const startFresh = async () => {
     const id = await startAttempt(await getDatabase(), deck.id, currentView, attempt.style);
     router.replace(`/quiz/${id}`);
   };
   const confirmFinish = () => {
     const blank = summary.total - summary.answered;
-    Alert.alert('Finish attempt?', blank > 0 ? `${blank} question(s) are still unanswered.` : 'See your results.', [
-      { text: 'Keep going', style: 'cancel' },
-      { text: 'Finish', onPress: () => finish().then(() => setPhaseOverride('summary')).catch(report('Could not finish')) },
+    Alert.alert(t('finishTitle'), blank > 0 ? t('finishBlank', { n: blank }) : t('finishSeeResults'), [
+      { text: t('keepGoing'), style: 'cancel' },
+      { text: t('finish'), onPress: () => finish().then(() => setPhaseOverride('summary')).catch(report(t('couldNotFinish'))) },
     ]);
   };
-  const openMenu = () =>
-    Alert.alert('Attempt', undefined, [
-      { text: 'Finish attempt', onPress: confirmFinish },
-      { text: 'Restart (new attempt)', style: 'destructive', onPress: () => void startFresh().catch(report('Could not restart')) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
 
   const modal = <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} />;
 
   if (phase === 'summary') {
     return (
       <Screen>
-        <TopBar title="Results" subtitle={deck.title} onBack={() => router.dismissTo(`/deck/${deck.id}`)} />
+        <TopBar title={t('results')} subtitle={deck.title} onBack={toDeck} />
         <ScrollView contentContainerStyle={styles.content}>
           <AttemptSummaryCard correct={summary.correct} incorrect={summary.incorrect} blank={summary.total - summary.answered} total={summary.total} />
         </ScrollView>
         <BottomBar>
           <View style={styles.stack}>
-            <Button title="Retry All (Fresh Attempt)" icon="refresh" onPress={() => void startFresh().catch(report('Could not restart'))} />
-            <Button title="Review Answers" variant="secondary" icon="eye-outline" onPress={() => setPhaseOverride('review')} />
-            <Button title="Back to Deck" variant="secondary" onPress={() => router.dismissTo(`/deck/${deck.id}`)} />
+            <Button title={t('retryAll')} icon="refresh" onPress={() => void startFresh().catch(report(t('couldNotRestart')))} />
+            <Button title={t('reviewAnswers')} variant="secondary" icon="eye-outline" onPress={() => setPhaseOverride('review')} />
+            <Button title={t('backToDeck')} variant="secondary" onPress={toDeck} />
           </View>
         </BottomBar>
         {modal}
@@ -95,7 +117,7 @@ export default function QuizScreen() {
   if (phase === 'review') {
     return (
       <Screen>
-        <TopBar title="Review answers" subtitle={deck.title} onBack={() => setPhaseOverride('summary')} />
+        <TopBar title={t('reviewAnswers')} subtitle={deck.title} onBack={() => setPhaseOverride('summary')} />
         <FlatList
           data={questions}
           keyExtractor={(q) => String(q.id)}
@@ -114,27 +136,29 @@ export default function QuizScreen() {
   return (
     <Screen>
       <View style={styles.bar}>
-        <IconButton name="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton name="chevron-back" label={t('back')} onPress={() => router.back()} />
         {currentView === 'focus' ? (
-          <Pressable accessibilityLabel="Jump to question" onPress={() => setNavigatorOpen(true)} style={styles.counter}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('jumpToQuestion')} onPress={() => setNavigatorOpen(true)} style={styles.counter}>
             <Text style={styles.counterText}>{index + 1} / {questions.length}</Text>
+            <Ionicons name="grid-outline" size={18} color={colors.ink} />
           </Pressable>
         ) : (
-          <Text style={styles.counterText}>{summary.answered} / {summary.total} answered</Text>
+          <Text style={styles.answeredText}>{t('answeredCount', { answered: summary.answered, total: summary.total })}</Text>
         )}
         <View style={styles.grow} />
-        <IconButton name={currentView === 'focus' ? 'list-outline' : 'albums-outline'} label="Switch view" onPress={() => setView(currentView === 'focus' ? 'list' : 'focus')} />
-        {currentView === 'focus' && question ? <IconButton name="create-outline" label="Edit question" onPress={() => setEditing(question)} /> : null}
-        <IconButton name="flag-outline" label="Finish or restart" onPress={openMenu} />
+        <IconButton name={currentView === 'focus' ? 'list-outline' : 'document-text-outline'} label={t('switchView')} onPress={() => setView(currentView === 'focus' ? 'list' : 'focus')} />
+        {currentView === 'focus' && question ? <IconButton name="create-outline" label={t('editQuestion')} onPress={() => setEditing(question)} /> : null}
+        <IconButton name="ellipsis-horizontal" label={t('moreOptions')} onPress={() => setMenuOpen(true)} />
       </View>
       <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>
+      {showBanner ? <Banner text={t('bannerNoAnswer', { n: missingAnswers })} onDismiss={() => setBannerDismissed(true)} /> : null}
 
       {currentView === 'focus' && question ? (
         <>
           <ScrollView contentContainerStyle={styles.content}>{cardFor(question, true)}</ScrollView>
           <BottomBar>
-            <Button title="Previous" variant="secondary" icon="chevron-back" flex disabled={index === 0} onPress={() => setIndex(index - 1)} />
-            {last ? <Button title="Finish" icon="checkmark" flex onPress={confirmFinish} /> : <Button title="Next" icon="chevron-forward" flex onPress={() => setIndex(index + 1)} />}
+            <Button title={t('previous')} variant="secondary" icon="chevron-back" flex disabled={index === 0} onPress={() => setIndex(index - 1)} />
+            {last ? <Button title={t('finish')} icon="checkmark" flex onPress={confirmFinish} /> : <Button title={t('next')} icon="chevron-forward" flex onPress={() => setIndex(index + 1)} />}
           </BottomBar>
           <QuestionNavigator
             visible={navigatorOpen}
@@ -146,15 +170,18 @@ export default function QuizScreen() {
         </>
       ) : (
         <>
-          <FlatList
-            data={questions}
-            keyExtractor={(q) => String(q.id)}
-            contentContainerStyle={styles.list}
-            renderItem={({ item }) => cardFor(item, true)}
-          />
-          <BottomBar><Button title="Finish" icon="checkmark" flex onPress={confirmFinish} /></BottomBar>
+          <FlatList data={questions} keyExtractor={(q) => String(q.id)} contentContainerStyle={styles.list} renderItem={({ item }) => cardFor(item, true)} />
+          <BottomBar><Button title={t('finish')} icon="checkmark" flex onPress={confirmFinish} /></BottomBar>
         </>
       )}
+      <ActionSheet
+        visible={menuOpen}
+        actions={[
+          { label: t('menuRestart'), icon: 'refresh', onPress: () => void startFresh().catch(report(t('couldNotRestart'))) },
+          { label: t('menuFinish'), icon: 'checkmark-done', onPress: confirmFinish },
+        ]}
+        onClose={() => setMenuOpen(false)}
+      />
       {modal}
     </Screen>
   );
@@ -165,10 +192,11 @@ const styles = StyleSheet.create({
   centered: { textAlign: 'center', color: colors.muted, padding: space.xl },
   bar: { minHeight: layout.minTouch + space.sm, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm },
   grow: { flex: 1 },
-  counter: { minHeight: layout.minTouch, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.brandSoft },
-  counterText: { fontSize: font.body, fontWeight: '700', color: colors.brand },
-  track: { height: 4, backgroundColor: colors.border },
-  fill: { height: 4, backgroundColor: colors.brand },
+  counter: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.border },
+  counterText: { fontSize: font.body, fontWeight: '700', color: colors.ink },
+  answeredText: { fontSize: font.body, fontWeight: '700', color: colors.ink, paddingHorizontal: space.sm },
+  track: { height: 3, backgroundColor: colors.border },
+  fill: { height: 3, backgroundColor: colors.ink },
   content: { padding: space.lg, gap: space.lg },
   list: { padding: space.lg, gap: space.lg },
   stack: { flex: 1, gap: space.sm },

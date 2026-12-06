@@ -61,9 +61,11 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 | Table | Purpose | Key columns |
 |---|---|---|
 | `decks` | One imported PDF | `id`, `title`, `source_name`, `question_count`, `created_at` |
-| `questions` | Parsed question | `id`, `deck_id`, `number`, `text`, `options` (JSON `A-E`), `correct_option`, `is_cancelled`, `edited` |
-| `attempts` | One run through a deck | `id`, `deck_id`, `mode` (`focus`/`list`), `started_at`, `finished_at` |
+| `questions` | Parsed question | `id`, `deck_id`, `number`, `text`, `options` (JSON `A-E`), `correct_option`, `explanation`, `is_cancelled`, `edited` |
+| `attempts` | One run through a deck | `id`, `deck_id`, `mode` (`focus`/`list`), `style` (`practice`/`exam`), `started_at`, `finished_at` |
 | `attempt_answers` | User's answer per question | `attempt_id`, `question_id`, `selected_option`, `is_correct`, `answered_at` |
+
+| `app_settings` | User preferences | `key` (`locale`, `welcome_seen`), `value` |
 
 Relations: `decks 1-N questions`, `decks 1-N attempts`, `attempts 1-N attempt_answers`.
 Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all its rows. Reset = insert a new `attempts` row; old rows are never deleted. The PDF itself is not stored.
@@ -75,5 +77,5 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 | 1. Repo & Specs | `.gitignore`, `CLAUDE.md`, spec, parser skill, README |
 | 2. Pure-TS Parser + Synthetic Tests | `src/core/parser`, Vitest, synthetic fixtures |
 | 3. Expo Skeleton + SQLite | Expo app shell, `expo-sqlite` schema and storage layer |
-| 4. Offline PDF Bridge + Quiz UI | Local `pdf.js` extractor, import flow, Focus/List modes |
+| 4. Offline PDF Bridge + Quiz UI | Local `pdf.js` extractor, import flow, Focus/List and Practice/Exam modes, TR/EN UI (`src/i18n`), one-tap deck start, first-run welcome with a 5-question synthetic sample, 25 MB PDF limit |
 | 5. Polish & Release Prep | Quick-fix editing, error states, performance, store assets |

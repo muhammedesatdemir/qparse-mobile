@@ -23,7 +23,7 @@ export interface PdfJsPage {
   items: PdfJsTextItem[];
 }
 
-export type PdfErrorCode = 'invalid' | 'password' | 'no-text' | 'timeout' | 'unknown';
+export type PdfErrorCode = 'invalid' | 'password' | 'no-text' | 'timeout' | 'file-too-large' | 'unknown';
 
 export class PdfExtractionError extends Error {
   readonly code: PdfErrorCode;

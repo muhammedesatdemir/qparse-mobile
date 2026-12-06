@@ -47,6 +47,8 @@ const MIGRATIONS: string[] = [
   'ALTER TABLE questions ADD COLUMN explanation TEXT;',
   // v3: practice (instant feedback) or exam (hidden until finished) attempts.
   "ALTER TABLE attempts ADD COLUMN style TEXT NOT NULL DEFAULT 'practice' CHECK (style IN ('practice','exam'));",
+  // v4: small key/value store for user preferences (language, welcome flag).
+  'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);',
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -1,11 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, font, radius, space } from '../theme/tokens';
 
-export type BadgeTone = 'neutral' | 'brand' | 'warn' | 'good' | 'bad';
+export type BadgeTone = 'neutral' | 'ink' | 'warn' | 'good' | 'bad';
 
 const tones: Record<BadgeTone, { bg: string; fg: string }> = {
-  neutral: { bg: colors.border, fg: colors.muted },
-  brand: { bg: colors.brandSoft, fg: colors.brand },
+  neutral: { bg: colors.tint, fg: colors.muted },
+  ink: { bg: colors.tint, fg: colors.ink },
   warn: { bg: colors.warnSoft, fg: colors.warn },
   good: { bg: colors.correctSoft, fg: colors.correct },
   bad: { bg: colors.wrongSoft, fg: colors.wrong },

@@ -170,3 +170,15 @@ export async function listAttemptSummaries(db: DatabaseClient, deckId: number): 
     incorrect: row.answered - row.correct,
   }));
 }
+
+/**
+ * One-tap entry into a deck: continues the newest unfinished attempt, otherwise starts a fresh
+ * Focus attempt. Without `style` any unfinished attempt matches and a new one is Practice;
+ * with `style` only an unfinished attempt of that style is continued.
+ */
+export async function findOrStartAttempt(db: DatabaseClient, deckId: number, style?: AttemptStyle): Promise<number> {
+  const open = (await listAttempts(db, deckId)).find(
+    (attempt) => attempt.finishedAt === null && (style === undefined || attempt.style === style),
+  );
+  return open ? open.id : startAttempt(db, deckId, 'focus', style ?? 'practice');
+}

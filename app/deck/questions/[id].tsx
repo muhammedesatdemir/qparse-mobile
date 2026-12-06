@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../../../src/i18n/LocaleProvider';
 import { EditQuestionModal } from '../../../src/components/EditQuestionModal';
 import { QuestionCard } from '../../../src/components/QuestionCard';
 import { Screen } from '../../../src/components/Screen';
@@ -15,6 +16,7 @@ export default function ReviewQuestions() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const [data, setData] = useState<{ deck: Deck; questions: StoredQuestion[] } | null>(null);
   const [editing, setEditing] = useState<StoredQuestion | null>(null);
 
@@ -24,18 +26,18 @@ export default function ReviewQuestions() {
 
   useFocusEffect(
     useCallback(() => {
-      load().catch((error: unknown) => Alert.alert('Could not load questions', error instanceof Error ? error.message : 'Unknown error.'));
-    }, [load]),
+      load().catch((error: unknown) => Alert.alert(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
+    }, [load, t]),
   );
 
   return (
     <Screen>
-      <TopBar title="Review questions" subtitle={data?.deck.title} onBack={() => router.back()} />
+      <TopBar title={t('reviewQuestions')} subtitle={data?.deck.title} onBack={() => router.back()} />
       <FlatList
         data={data?.questions ?? []}
         keyExtractor={(question) => String(question.id)}
         contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
-        renderItem={({ item }) => <QuestionCard question={item} selected={null} reveal onEdit={() => setEditing(item)} />}
+        renderItem={({ item }) => <QuestionCard question={item} selected={null} reveal onEdit={setEditing} />}
       />
       <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} />
     </Screen>

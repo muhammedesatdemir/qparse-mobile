@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, radius, shadow, space } from '../theme/tokens';
 
 interface AttemptSummaryCardProps {
@@ -9,6 +10,7 @@ interface AttemptSummaryCardProps {
 }
 
 export function AttemptSummaryCard({ correct, incorrect, blank, total }: AttemptSummaryCardProps) {
+  const { t } = useI18n();
   const percent = total === 0 ? 0 : Math.round((correct / total) * 100);
   const ring = percent >= 70 ? colors.correct : percent >= 40 ? colors.warn : colors.wrong;
   return (
@@ -18,9 +20,9 @@ export function AttemptSummaryCard({ correct, incorrect, blank, total }: Attempt
         <Text style={styles.score}>{correct}/{total}</Text>
       </View>
       <View style={styles.counts}>
-        <Count label="Correct" value={correct} color={colors.correct} />
-        <Count label="Wrong" value={incorrect} color={colors.wrong} />
-        <Count label="Blank" value={blank} color={colors.muted} />
+        <Count label={t('correct')} value={correct} color={colors.correct} />
+        <Count label={t('wrong')} value={incorrect} color={colors.wrong} />
+        <Count label={t('blank')} value={blank} color={colors.muted} />
       </View>
     </View>
   );
@@ -36,7 +38,7 @@ function Count({ label, value, color }: { label: string; value: number; color: s
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.xl, alignItems: 'center', gap: space.xl, ...shadow },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.xl, alignItems: 'center', gap: space.xl, borderWidth: 1, borderColor: colors.border, ...shadow },
   ring: { width: 140, height: 140, borderRadius: 70, borderWidth: 12, alignItems: 'center', justifyContent: 'center' },
   percent: { fontSize: 32, fontWeight: '800', color: colors.text },
   score: { color: colors.muted },

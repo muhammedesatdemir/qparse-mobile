@@ -1,4 +1,5 @@
 import { base64ByteLength } from './base64';
+import { assertPdfSize } from './limits';
 
 /**
  * Reads a local file (`file://` or `content://`) as base64 through React Native's networking
@@ -8,6 +9,7 @@ import { base64ByteLength } from './base64';
 export async function readFileAsBase64(uri: string): Promise<string> {
   const response = await fetch(uri);
   const blob = await response.blob();
+  assertPdfSize(blob.size); // before base64 encoding multiplies memory use by ~1.4x
 
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

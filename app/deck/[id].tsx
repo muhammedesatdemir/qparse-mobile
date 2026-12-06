@@ -5,6 +5,7 @@ import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { BottomBar, Screen } from '../../src/components/Screen';
 import { TopBar } from '../../src/components/TopBar';
+import { useI18n } from '../../src/i18n/LocaleProvider';
 import { formatDate } from '../../src/quiz/status';
 import { getDatabase, getDeckWithQuestions, listAttemptSummaries, startAttempt } from '../../src/storage';
 import type { AttemptMode, AttemptStyle, AttemptWithScore, Deck, StoredQuestion } from '../../src/storage';
@@ -14,6 +15,7 @@ export default function DeckSummary() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const deckId = Number(id);
   const router = useRouter();
+  const { t, locale, plural } = useI18n();
   const [data, setData] = useState<{ deck: Deck; questions: StoredQuestion[]; attempts: AttemptWithScore[] } | null>(null);
   const [style, setStyle] = useState<AttemptStyle>('practice');
   const [view, setView] = useState<AttemptMode>('focus');
@@ -25,8 +27,8 @@ export default function DeckSummary() {
         const loaded = await getDeckWithQuestions(db, deckId);
         if (!loaded) return router.back();
         setData({ ...loaded, attempts: await listAttemptSummaries(db, deckId) });
-      })().catch((error: unknown) => Alert.alert('Could not load deck', error instanceof Error ? error.message : 'Unknown error.'));
-    }, [deckId, router]),
+      })().catch((error: unknown) => Alert.alert(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
+    }, [deckId, router, t]),
   );
 
   if (!data) return <Screen><TopBar title="" onBack={() => router.back()} /></Screen>;
@@ -46,40 +48,40 @@ export default function DeckSummary() {
       <TopBar title={deck.title} subtitle={deck.sourceName} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.badges}>
-          <Badge label={`${deck.questionCount} questions`} tone="brand" />
-          {cancelled > 0 ? <Badge label={`${cancelled} cancelled`} tone="warn" /> : null}
-          {unanswered > 0 ? <Badge label={`${unanswered} without answer`} tone="warn" /> : null}
+          <Badge label={plural('questions', deck.questionCount)} tone="ink" />
+          {cancelled > 0 ? <Badge label={t('cancelledCount', { n: cancelled })} tone="warn" /> : null}
+          {unanswered > 0 ? <Badge label={t('noAnswerCount', { n: unanswered })} tone="warn" /> : null}
         </View>
 
-        <Text style={styles.section}>Mode</Text>
+        <Text style={styles.section}>{t('modeTitle')}</Text>
         <View style={styles.row}>
-          <Choice title="Practice" body="Instant feedback and solutions after each answer." selected={style === 'practice'} onPress={() => setStyle('practice')} />
-          <Choice title="Exam" body="Answers stay hidden. Score and review at the end." selected={style === 'exam'} onPress={() => setStyle('exam')} />
+          <Choice title={t('practiceTitle')} body={t('practiceBody')} selected={style === 'practice'} onPress={() => setStyle('practice')} />
+          <Choice title={t('examTitle')} body={t('examBody')} selected={style === 'exam'} onPress={() => setStyle('exam')} />
         </View>
 
-        <Text style={styles.section}>View</Text>
+        <Text style={styles.section}>{t('viewTitle')}</Text>
         <View style={styles.row}>
-          <Choice title="Focus" body="One question at a time." selected={view === 'focus'} onPress={() => setView('focus')} />
-          <Choice title="List" body="Scroll through all questions." selected={view === 'list'} onPress={() => setView('list')} />
+          <Choice title={t('focusTitle')} body={t('focusBody')} selected={view === 'focus'} onPress={() => setView('focus')} />
+          <Choice title={t('listTitle')} body={t('listBody')} selected={view === 'list'} onPress={() => setView('list')} />
         </View>
 
-        <Button title="Review / Edit Questions" variant="secondary" icon="create-outline" onPress={() => router.push(`/deck/questions/${deckId}`)} />
+        <Button title={t('reviewEdit')} variant="secondary" icon="create-outline" onPress={() => router.push(`/deck/questions/${deckId}`)} />
 
-        <Text style={styles.section}>Attempt history</Text>
-        {attempts.length === 0 ? <Text style={styles.muted}>No attempts yet.</Text> : null}
+        <Text style={styles.section}>{t('attemptHistory')}</Text>
+        {attempts.length === 0 ? <Text style={styles.muted}>{t('noAttempts')}</Text> : null}
         {attempts.map((attempt) => (
           <Pressable key={attempt.id} style={styles.attempt} onPress={() => router.push(`/quiz/${attempt.id}`)}>
             <View style={styles.attemptText}>
-              <Text style={styles.attemptDate}>{formatDate(attempt.startedAt)}</Text>
-              <Text style={styles.muted}>{attempt.style === 'exam' ? 'Exam' : 'Practice'} • {attempt.mode === 'list' ? 'List' : 'Focus'}</Text>
+              <Text style={styles.attemptDate}>{formatDate(attempt.startedAt, locale)}</Text>
+              <Text style={styles.muted}>{attempt.style === 'exam' ? t('examTitle') : t('practiceTitle')} • {attempt.mode === 'list' ? t('listTitle') : t('focusTitle')}</Text>
             </View>
-            <Text style={styles.score}>{attempt.finishedAt ? `${attempt.correct}/${attempt.total}` : `In progress ${attempt.answered}/${attempt.total}`}</Text>
+            <Text style={styles.score}>{attempt.finishedAt ? `${attempt.correct}/${attempt.total}` : t('inProgressScore', { answered: attempt.answered, total: attempt.total })}</Text>
           </Pressable>
         ))}
       </ScrollView>
       <BottomBar>
-        {unfinished ? <Button title="Continue" variant="secondary" icon="play" flex onPress={() => router.push(`/quiz/${unfinished.id}`)} /> : null}
-        <Button title="Start New Attempt" icon="refresh" flex onPress={() => void start()} />
+        {unfinished ? <Button title={t('continue')} variant="secondary" icon="play" flex onPress={() => router.push(`/quiz/${unfinished.id}`)} /> : null}
+        <Button title={t('startNewAttempt')} icon="refresh" flex onPress={() => void start()} />
       </BottomBar>
     </Screen>
   );
@@ -97,15 +99,15 @@ function Choice({ title, body, selected, onPress }: { title: string; body: strin
 const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.md },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  section: { fontSize: font.small, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginTop: space.sm },
+  section: { fontSize: font.small, fontWeight: '700', color: colors.muted, letterSpacing: 0.3, marginTop: space.sm },
   row: { flexDirection: 'row', gap: space.md },
   choice: { flex: 1, minHeight: layout.minTouch, gap: space.xs, padding: space.md, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card },
-  choiceOn: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
+  choiceOn: { borderColor: colors.ink, backgroundColor: colors.tint },
   choiceTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  choiceTitleOn: { color: colors.brand },
+  choiceTitleOn: { color: colors.ink },
   muted: { color: colors.muted, fontSize: font.small },
   attempt: { minHeight: layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: colors.card, ...shadow },
   attemptText: { flex: 1 },
   attemptDate: { fontWeight: '600', color: colors.text },
-  score: { fontSize: font.body, fontWeight: '700', color: colors.brand },
+  score: { fontSize: font.body, fontWeight: '700', color: colors.ink },
 });

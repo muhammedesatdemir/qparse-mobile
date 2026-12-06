@@ -17,6 +17,6 @@ export function questionStatus(question: StoredQuestion, answer: AttemptAnswer |
   return answer.isCorrect ? 'correct' : 'wrong';
 }
 
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export function formatDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }

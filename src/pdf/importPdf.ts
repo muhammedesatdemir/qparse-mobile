@@ -4,14 +4,19 @@ import { parseExam } from '../core/parser';
 import type { RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
 import type { DatabaseClient } from '../storage/client';
+import type { MessageKey, Translate } from '../i18n';
 import { PdfExtractionError } from './adapter';
+import { MAX_PDF_MB, assertPdfSize } from './limits';
 import { readFileAsBase64 } from './readFile';
 
-/** An error whose message is safe and useful to show to the user as-is. */
+/** Import failure with a translatable reason. */
 export class ImportError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly key: MessageKey;
+
+  constructor(key: MessageKey) {
+    super(key);
     this.name = 'ImportError';
+    this.key = key;
   }
 }
 
@@ -19,8 +24,6 @@ export interface ImportResult {
   deckId: number;
   title: string;
   questionCount: number;
-  /** Short, user-facing notes about parse quality. Empty when everything looks clean. */
-  notes: string[];
 }
 
 /**
@@ -40,19 +43,15 @@ export async function importPdf(
   if (!asset) return null;
 
   try {
+    if (asset.size !== undefined) assertPdfSize(asset.size); // cheap check before reading anything
     const pages = await extract(await readFileAsBase64(asset.uri));
     const exam = parseExam(pages);
     if (exam.questions.length === 0) {
-      throw new ImportError('No questions were detected. Check that this is a text-based, two-column exam PDF.');
+      throw new ImportError('errNoQuestions');
     }
     const deckId = await saveParsedExam(db, exam, asset.name);
 
-    const notes = [...exam.warnings];
-    const cancelled = exam.questions.filter((q) => q.isCancelled).length;
-    const flagged = exam.questions.filter((q) => q.warnings.length > 0).length;
-    if (cancelled > 0) notes.push(`${cancelled} question(s) were cancelled in the answer key.`);
-    if (flagged > 0) notes.push(`${flagged} question(s) have parse warnings; review them in the deck.`);
-    return { deckId, title: exam.title ?? asset.name, questionCount: exam.questions.length, notes };
+    return { deckId, title: exam.title ?? asset.name, questionCount: exam.questions.length };
   } finally {
     removeCachedCopy(asset.uri);
   }
@@ -68,26 +67,25 @@ function removeCachedCopy(uri: string): void {
   }
 }
 
-/** Maps any import failure to a short, user-facing message. Raw details go to the log (and the alert in dev). */
-export function importErrorMessage(error: unknown): string {
+/** Maps any import failure to a short, translated, user-facing message. Raw details go to the log (and the alert in dev). */
+export function importErrorMessage(error: unknown, t: Translate): string {
   if (error instanceof PdfExtractionError) {
     switch (error.code) {
       case 'password':
-        return 'This PDF is password-protected. Remove the password and try again.';
+        return t('errPassword');
       case 'no-text':
-        return 'This PDF has no text layer (it looks scanned). Scanned PDFs are not supported yet.';
+        return t('errNoText');
       case 'invalid':
-        return 'This file could not be read as a PDF. It may be corrupted.';
+        return t('errInvalid');
       case 'timeout':
-        return 'Reading the PDF took too long. Try a smaller file.';
+        return t('errTimeout');
+      case 'file-too-large':
+        return t('errTooLarge', { mb: MAX_PDF_MB });
     }
   }
-  if (error instanceof ImportError) return error.message;
+  if (error instanceof ImportError) return t(error.key);
 
   const detail = error instanceof Error ? error.message : String(error);
   console.warn('PDF import failed:', error);
-  const message = 'The PDF could not be imported. Please try again or choose another file.';
-  return __DEV__ ? `${message}
-
-[dev] ${detail}` : message;
+  return __DEV__ ? `${t('errGeneric')}\n\n[dev] ${detail}` : t('errGeneric');
 }

@@ -18,8 +18,8 @@ interface ButtonProps {
 }
 
 const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.brand, fg: colors.onBrand, border: colors.brand },
-  secondary: { bg: colors.card, fg: colors.brand, border: colors.border },
+  primary: { bg: colors.ink, fg: colors.onInk, border: colors.ink },
+  secondary: { bg: colors.card, fg: colors.ink, border: colors.border },
   danger: { bg: colors.wrongSoft, fg: colors.wrong, border: colors.wrongSoft },
 };
 

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { OptionLabel, ParsedOption } from '../core/parser/types';
 import { getDatabase, updateQuestion } from '../storage';
 import type { StoredQuestion } from '../storage';
+import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, layout, radius, space } from '../theme/tokens';
 import { Button, IconButton } from './Button';
 
@@ -25,6 +26,7 @@ export function EditQuestionModal({ question, onClose, onSaved }: EditQuestionMo
 
 function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; onClose: () => void; onSaved: () => void }) {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const [text, setText] = useState(question.text);
   const [options, setOptions] = useState<ParsedOption[]>(question.options);
   const [correct, setCorrect] = useState<OptionLabel | null>(question.correctOption);
@@ -48,7 +50,7 @@ function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; on
       onSaved();
       onClose();
     } catch (error) {
-      Alert.alert('Could not save', error instanceof Error ? error.message : 'Unknown error.');
+      Alert.alert(t('couldNotSaveQuestion'), error instanceof Error ? error.message : t('unknownError'));
     } finally {
       setSaving(false);
     }
@@ -57,38 +59,38 @@ function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; on
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={[styles.header, { paddingTop: insets.top }]}>
-        <IconButton name="close" label="Close" onPress={onClose} />
-        <Text style={styles.title}>Edit question {question.number}</Text>
+        <IconButton name="close" label={t('close')} onPress={onClose} />
+        <Text style={styles.title}>{t('editTitle', { n: question.number })}</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Field label="Question text">
+        <Field label={t('fieldQuestion')}>
           <TextInput style={[styles.input, styles.multiline]} value={text} onChangeText={setText} multiline />
         </Field>
         {options.map((option) => (
-          <Field key={option.label} label={`Option ${option.label}`}>
+          <Field key={option.label} label={t('fieldOption', { label: option.label })}>
             <TextInput style={styles.input} value={option.text} onChangeText={(value) => setOptionText(option.label, value)} multiline />
           </Field>
         ))}
-        <Field label="Correct option">
+        <Field label={t('fieldCorrect')}>
           <View style={styles.chips}>
             {[...options.map((option) => option.label), null].map((label) => (
               <Pressable key={label ?? 'none'} onPress={() => setCorrect(label)} style={[styles.chip, correct === label && styles.chipOn]}>
-                <Text style={[styles.chipText, correct === label && styles.chipTextOn]}>{label ?? 'None'}</Text>
+                <Text style={[styles.chipText, correct === label && styles.chipTextOn]}>{label ?? t('none')}</Text>
               </Pressable>
             ))}
           </View>
         </Field>
-        <Field label="Solution (optional)">
+        <Field label={t('fieldSolution')}>
           <TextInput style={[styles.input, styles.multiline]} value={explanation} onChangeText={setExplanation} multiline />
         </Field>
         <View style={styles.switchRow}>
-          <Text style={styles.label}>Cancelled question (not scored)</Text>
-          <Switch value={cancelled} onValueChange={setCancelled} trackColor={{ true: colors.brand }} />
+          <Text style={styles.label}>{t('cancelledSwitch')}</Text>
+          <Switch value={cancelled} onValueChange={setCancelled} trackColor={{ true: colors.ink }} />
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <Button title="Cancel" variant="secondary" onPress={onClose} flex />
-        <Button title="Save" onPress={save} loading={saving} flex />
+        <Button title={t("cancel")} variant="secondary" onPress={onClose} flex />
+        <Button title={t("save")} onPress={save} loading={saving} flex />
       </View>
     </KeyboardAvoidingView>
   );
@@ -123,9 +125,9 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 96, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { minWidth: layout.minTouch, minHeight: layout.minTouch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontWeight: '700', color: colors.text },
-  chipTextOn: { color: colors.onBrand },
+  chipTextOn: { color: colors.onInk },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.minTouch },
   footer: { flexDirection: 'row', gap: space.md, paddingTop: space.md, paddingHorizontal: space.lg, backgroundColor: colors.card, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
 });

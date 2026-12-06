@@ -1,4 +1,6 @@
+import { memo, useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '../i18n/LocaleProvider';
 import type { OptionLabel } from '../core/parser/types';
 import type { StoredQuestion } from '../storage';
 import { colors, font, radius, shadow, space } from '../theme/tokens';
@@ -12,9 +14,9 @@ interface QuestionCardProps {
   selected: OptionLabel | null;
   /** Show right/wrong marks and the solution. Never true before the user answered in practice mode. */
   reveal: boolean;
-  /** Omit to make the options read-only. */
-  onSelect?: (option: OptionLabel) => void;
-  onEdit?: () => void;
+  /** Omit to make the options read-only. Keep the reference stable (it is shared by every card). */
+  onSelect?: (question: StoredQuestion, option: OptionLabel) => void;
+  onEdit?: (question: StoredQuestion) => void;
 }
 
 function optionState(question: StoredQuestion, label: OptionLabel, selected: OptionLabel | null, reveal: boolean): OptionState {
@@ -24,19 +26,21 @@ function optionState(question: StoredQuestion, label: OptionLabel, selected: Opt
   return label === question.correctOption ? 'missed' : 'idle';
 }
 
-export function QuestionCard({ question, selected, reveal, onSelect, onEdit }: QuestionCardProps) {
-  const canSelect = onSelect && !question.isCancelled;
+export const QuestionCard = memo(function QuestionCard({ question, selected, reveal, onSelect, onEdit }: QuestionCardProps) {
+  const { t } = useI18n();
+  const canSelect = onSelect !== undefined && !question.isCancelled;
+  const press = useCallback((label: string) => onSelect?.(question, label as OptionLabel), [onSelect, question]);
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.number}>Question {question.number}</Text>
-        {question.isCancelled ? <Badge label="Cancelled Question" tone="warn" /> : null}
-        {question.edited ? <Badge label="Edited" tone="neutral" /> : null}
+        <Text style={styles.number}>{t('questionNumber', { n: question.number })}</Text>
+        {question.isCancelled ? <Badge label={t('cancelledBadge')} tone="warn" /> : null}
+        {question.edited ? <Badge label={t('editedBadge')} tone="neutral" /> : null}
         <View style={styles.spacer} />
-        {onEdit ? <IconButton name="create-outline" label="Edit question" onPress={onEdit} color={colors.muted} /> : null}
+        {onEdit ? <IconButton name="create-outline" label={t('editQuestion')} onPress={() => onEdit(question)} color={colors.muted} /> : null}
       </View>
       <Text style={styles.stem}>{question.text}</Text>
-      {question.isCancelled ? <Text style={styles.note}>This question was cancelled and is not counted in the score.</Text> : null}
+      {question.isCancelled ? <Text style={styles.note}>{t('cancelledNote')}</Text> : null}
       <View style={styles.options}>
         {question.options.map((option) => (
           <OptionRow
@@ -44,29 +48,29 @@ export function QuestionCard({ question, selected, reveal, onSelect, onEdit }: Q
             label={option.label}
             text={option.text}
             state={optionState(question, option.label, selected, reveal)}
-            onPress={canSelect ? () => onSelect(option.label) : undefined}
+            onPress={canSelect ? press : undefined}
           />
         ))}
       </View>
       {reveal && question.explanation ? (
         <View style={styles.solution}>
-          <Text style={styles.solutionTitle}>Solution</Text>
+          <Text style={styles.solutionTitle}>{t('solution')}</Text>
           <Text style={styles.solutionText}>{question.explanation}</Text>
         </View>
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.md, ...shadow },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.md, borderWidth: 1, borderColor: colors.border, ...shadow },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   spacer: { flex: 1 },
-  number: { fontSize: font.small, fontWeight: '700', color: colors.brand, textTransform: 'uppercase' },
+  number: { fontSize: font.small, fontWeight: '700', color: colors.muted, letterSpacing: 0.3 },
   stem: { fontSize: font.body + 1, lineHeight: 24, fontWeight: '600', color: colors.text },
   note: { color: colors.warn, fontSize: font.small },
   options: { gap: space.sm },
-  solution: { backgroundColor: colors.brandSoft, borderRadius: radius.md, padding: space.md, gap: space.xs },
-  solutionTitle: { fontWeight: '700', color: colors.brand },
+  solution: { backgroundColor: colors.tint, borderRadius: radius.md, padding: space.md, gap: space.xs, borderLeftWidth: 3, borderLeftColor: colors.ink },
+  solutionTitle: { fontWeight: '700', color: colors.ink },
   solutionText: { color: colors.text, fontSize: font.body, lineHeight: 22 },
 });

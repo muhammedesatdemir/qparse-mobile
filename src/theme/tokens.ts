@@ -1,19 +1,23 @@
-/** Design tokens for the light theme. Screens and components import from here only. */
+/** Design tokens: "paper & ink". Screens and components import from here only. */
 export const colors = {
-  canvas: '#F8FAFC',
+  canvas: '#F6F5F1',
   card: '#FFFFFF',
-  text: '#0F172A',
-  muted: '#64748B',
-  border: '#E2E8F0',
-  brand: '#2563EB',
-  brandSoft: '#DBEAFE',
-  correct: '#16A34A',
+  border: '#E4E2DC',
+  /** Primary text and the primary action. */
+  ink: '#18181B',
+  onInk: '#FFFFFF',
+  /** Warm neutral fill for selected and highlighted surfaces. */
+  tint: '#EFEDE6',
+  text: '#18181B',
+  muted: '#57534E',
+  faint: '#78716C',
+  // Semantic colors are reserved for feedback; they never double as brand accents.
+  correct: '#15803D',
   correctSoft: '#DCFCE7',
-  wrong: '#DC2626',
+  wrong: '#B91C1C',
   wrongSoft: '#FEE2E2',
-  warn: '#D97706',
+  warn: '#B45309',
   warnSoft: '#FEF3C7',
-  onBrand: '#FFFFFF',
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
@@ -28,9 +32,9 @@ export const layout = {
 } as const;
 
 export const shadow = {
-  shadowColor: '#0F172A',
-  shadowOpacity: 0.06,
+  shadowColor: '#18181B',
+  shadowOpacity: 0.05,
   shadowRadius: 8,
   shadowOffset: { width: 0, height: 2 },
-  elevation: 2,
+  elevation: 1,
 } as const;
