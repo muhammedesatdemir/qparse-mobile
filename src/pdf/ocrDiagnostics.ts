@@ -3,6 +3,7 @@ import { splitColumns } from '../core/parser/columns';
 import { filterPageItems } from '../core/parser/filters';
 import { buildLines } from '../core/parser/lines';
 import type { ParsedExam, RawPage } from '../core/parser/types';
+import type { OcrPageResult } from '../../modules/qslice-ocr';
 
 /** One short line per scanned page: how many OCR items arrived, how many survived filtering, and the layout found. */
 export function describeOcrPages(pages: RawPage[]): string[] {
@@ -13,6 +14,11 @@ export function describeOcrPages(pages: RawPage[]): string[] {
     const columns = groups.length > 1 ? 'double' : 'single';
     return `page ${page.pageNumber}: ocrItems=${page.items.length}, kept=${kept.length}, columns=${columns}, lines=${lines}`;
   });
+}
+
+/** One line per page naming the OCR engine and, on key pages, how each reading pass scored. */
+export function describeOcrEngines(results: OcrPageResult[]): string[] {
+  return results.map((result) => `page ${result.pageNumber}: ${result.engine?.trim() || 'engine=unknown'}`);
 }
 
 const KEY_DUMP_CHARS = 600;

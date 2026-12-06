@@ -18,6 +18,8 @@ export interface OcrPageResult {
   bitmapWidth: number;
   bitmapHeight: number;
   lines: OcrLine[];
+  /** Diagnostics: which reader produced the text and how the key table passes scored. Absent on older builds. */
+  engine?: string;
 }
 
 export interface OcrProgress {

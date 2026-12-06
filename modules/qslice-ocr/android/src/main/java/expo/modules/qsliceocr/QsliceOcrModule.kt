@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 private const val PROGRESS_EVENT = "onOcrProgress"
 
-/** On-device OCR for scanned PDFs: Android `PdfRenderer` renders a page, bundled ML Kit reads it. */
+/** On-device OCR for scanned PDFs: Android `PdfRenderer` renders a page, ML Kit finds the line boxes and local Tesseract reads the text. */
 class QsliceOcrModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("QsliceOcr")
@@ -31,7 +31,7 @@ class QsliceOcrModule : Module() {
             throw CodedException("ERR_OCR_RANGE", "Invalid page range $startPage-$endPage of ${pdf.pageCount}.", null)
           }
           val total = endPage - startPage + 1
-          PageOcr().use { ocr ->
+          PageOcr(context()).use { ocr ->
             (startPage..endPage).map { pageNumber ->
               this@QsliceOcrModule.sendEvent(PROGRESS_EVENT, mapOf("current" to pageNumber - startPage + 1, "total" to total))
               ocr.recognize(pdf, pageNumber)

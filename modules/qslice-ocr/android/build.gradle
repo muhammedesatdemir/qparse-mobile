@@ -14,7 +14,14 @@ android {
   }
 }
 
+repositories {
+  // Tesseract4Android is published on JitPack only.
+  maven { url 'https://www.jitpack.io' }
+}
+
 dependencies {
-  // Bundled Latin model: works fully offline, no Play Services download.
+  // Bundled Latin model: works fully offline, no Play Services download. Finds line boxes.
   implementation 'com.google.mlkit:text-recognition:16.0.1'
+  // Tesseract reads the text itself (Turkish letters, answer key cells). Models: src/main/assets/tessdata.
+  implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
 }

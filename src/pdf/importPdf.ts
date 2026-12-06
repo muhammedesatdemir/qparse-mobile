@@ -8,7 +8,7 @@ import type { MessageKey, Translate } from '../i18n';
 import { getPageCount, isOcrAvailable, recognizePages } from '../../modules/qslice-ocr';
 import { PdfExtractionError } from './adapter';
 import { MAX_PDF_MB, assertPdfSize } from './limits';
-import { describeKeyPages, describeOcrPages, describeParsed } from './ocrDiagnostics';
+import { describeKeyPages, describeOcrEngines, describeOcrPages, describeParsed } from './ocrDiagnostics';
 import { ocrPagesToRawPages } from './ocrAdapter';
 import { shouldAskForRange } from './pageRange';
 import { readFileAsBase64 } from './readFile';
@@ -74,7 +74,7 @@ async function extractPages(
     hooks.onOcrProgress?.(1, range.end - range.start + 1);
     const results = await recognizePages(asset.uri, range.start, range.end, (p) => hooks.onOcrProgress?.(p.current, p.total));
     const pages = ocrPagesToRawPages(results);
-    if (__DEV__) for (const line of [...describeOcrPages(pages), ...describeKeyPages(pages)]) console.log(`[ocr] ${line}`);
+    if (__DEV__) for (const line of [...describeOcrEngines(results), ...describeOcrPages(pages), ...describeKeyPages(pages)]) console.log(`[ocr] ${line}`);
     return { pages, scanned: true };
   } catch (error) {
     throw mapOcrError(error);

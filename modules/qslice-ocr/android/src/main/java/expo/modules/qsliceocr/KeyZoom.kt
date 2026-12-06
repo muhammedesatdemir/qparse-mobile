@@ -4,7 +4,7 @@ import java.util.Locale
 
 /*
  * Answer key tables are small on a full page, so single-digit cells get lost. After the first pass a key
- * page is read once more, zoomed in on the table only. The pass with more valid cells wins.
+ * page is read once more, zoomed in on the table only. The pass with the most valid cells wins.
  */
 
 /** Pixels per PDF point for the zoomed pass (the page pass uses 2.7). */
@@ -95,3 +95,9 @@ internal fun mergeKeyPasses(first: List<OcrPiece>, zoomed: List<OcrPiece>, regio
   val inside = first.filter { region.contains(it) }
   return if (validCellCount(zoomed) > validCellCount(inside)) first.filterNot { region.contains(it) } + zoomed else first
 }
+
+/** One way of reading the zoomed key table, in first-pass pixel coordinates. */
+internal data class KeyPass(val name: String, val pieces: List<OcrPiece>)
+
+/** The pass with the most valid cells; on a tie the earlier pass wins, so list the preferred reader first. */
+internal fun bestKeyPass(passes: List<KeyPass>): KeyPass? = passes.maxByOrNull { validCellCount(it.pieces) }
