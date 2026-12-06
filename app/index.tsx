@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { importErrorMessage, importPdf } from '../src/pdf/importPdf';
 import { usePdfExtractor } from '../src/pdf/PdfBridge';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteDeck, getDatabase, listDecks } from '../src/storage';
 import type { Deck } from '../src/storage';
 
 export default function Home() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { extract, bridge } = usePdfExtractor();
   const [decks, setDecks] = useState<Deck[] | null>(null);
   const [importing, setImporting] = useState(false);
@@ -56,7 +58,7 @@ export default function Home() {
       <FlatList
         data={decks ?? []}
         keyExtractor={(deck) => String(deck.id)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingLeft: Math.max(insets.left, 16), paddingRight: Math.max(insets.right, 16) }]}
         ListEmptyComponent={
           decks === null ? undefined : (
             <View style={styles.empty}>
@@ -79,7 +81,12 @@ export default function Home() {
           </Pressable>
         )}
       />
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, 16), paddingLeft: Math.max(insets.left, 16), paddingRight: Math.max(insets.right, 16) },
+        ]}
+      >
         {importing ? (
           <View style={styles.busy}>
             <ActivityIndicator />
@@ -114,7 +121,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
   delete: { color: '#c0392b', fontWeight: '600' },
-  footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#bbb' },
+  footer: { paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#bbb' },
   busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 14 },
   button: { backgroundColor: '#1f6feb', borderRadius: 10, padding: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },

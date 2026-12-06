@@ -1,5 +1,10 @@
 import { Stack } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerTitle: 'QSlice' }} />;
+  return (
+    <SafeAreaProvider>
+      <Stack screenOptions={{ headerTitle: 'QSlice' }} />
+    </SafeAreaProvider>
+  );
 }

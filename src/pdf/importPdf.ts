@@ -5,6 +5,15 @@ import type { RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
 import type { DatabaseClient } from '../storage/client';
 import { PdfExtractionError } from './adapter';
+import { readFileAsBase64 } from './readFile';
+
+/** An error whose message is safe and useful to show to the user as-is. */
+export class ImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ImportError';
+  }
+}
 
 export interface ImportResult {
   deckId: number;
@@ -30,12 +39,11 @@ export async function importPdf(
   const asset = picked.canceled ? undefined : picked.assets[0];
   if (!asset) return null;
 
-  const file = new File(asset.uri);
   try {
-    const pages = await extract(await file.base64());
+    const pages = await extract(await readFileAsBase64(asset.uri));
     const exam = parseExam(pages);
     if (exam.questions.length === 0) {
-      throw new Error('No questions were detected. Check that this is a text-based, two-column exam PDF.');
+      throw new ImportError('No questions were detected. Check that this is a text-based, two-column exam PDF.');
     }
     const deckId = await saveParsedExam(db, exam, asset.name);
 
@@ -46,11 +54,21 @@ export async function importPdf(
     if (flagged > 0) notes.push(`${flagged} question(s) have parse warnings; review them in the deck.`);
     return { deckId, title: exam.title ?? asset.name, questionCount: exam.questions.length, notes };
   } finally {
-    if (file.exists) file.delete();
+    removeCachedCopy(asset.uri);
   }
 }
 
-/** Maps any import failure to a short message for an alert. */
+/** Best effort: the OS also clears the cache, so a failed delete must never mask the real result. */
+function removeCachedCopy(uri: string): void {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Not deletable from here (e.g. permission scope); nothing else to do.
+  }
+}
+
+/** Maps any import failure to a short, user-facing message. Raw details go to the log (and the alert in dev). */
 export function importErrorMessage(error: unknown): string {
   if (error instanceof PdfExtractionError) {
     switch (error.code) {
@@ -64,5 +82,12 @@ export function importErrorMessage(error: unknown): string {
         return 'Reading the PDF took too long. Try a smaller file.';
     }
   }
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof ImportError) return error.message;
+
+  const detail = error instanceof Error ? error.message : String(error);
+  console.warn('PDF import failed:', error);
+  const message = 'The PDF could not be imported. Please try again or choose another file.';
+  return __DEV__ ? `${message}
+
+[dev] ${detail}` : message;
 }

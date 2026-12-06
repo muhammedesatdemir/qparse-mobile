@@ -1,12 +1,14 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDatabase, getDeckWithQuestions } from '../../src/storage';
 import type { Deck, StoredQuestion } from '../../src/storage';
 
 /** Phase 4A review screen: shows what the parser produced. Becomes the quiz entry point in 4B. */
 export default function DeckPreview() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const [data, setData] = useState<{ deck: Deck; questions: StoredQuestion[] } | null | undefined>(undefined);
 
   useEffect(() => {
@@ -28,7 +30,14 @@ export default function DeckPreview() {
       <FlatList
         data={data.questions}
         keyExtractor={(question) => String(question.id)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          {
+            paddingBottom: Math.max(insets.bottom, 16),
+            paddingLeft: Math.max(insets.left, 16),
+            paddingRight: Math.max(insets.right, 16),
+          },
+        ]}
         ListHeaderComponent={
           <Text style={styles.muted}>
             {data.deck.questionCount} questions · {data.deck.sourceName}
@@ -63,7 +72,7 @@ function QuestionCard({ question }: { question: StoredQuestion }) {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { padding: 16, gap: 12 },
+  list: { paddingTop: 16, gap: 12 },
   muted: { color: '#666', marginBottom: 4 },
   card: { padding: 14, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: '#bbb', gap: 6 },
   stem: { fontSize: 16, fontWeight: '600' },
