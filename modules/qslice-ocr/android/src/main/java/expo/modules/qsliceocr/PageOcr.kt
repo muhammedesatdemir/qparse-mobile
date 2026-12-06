@@ -122,7 +122,9 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
       page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
       val prepared = whitenLightGray(bitmap, whitePointFromHistogram(sampleHistogram(bitmap)))
       try {
-        eraseGridLines(prepared, zoom)
+        val textHeights = first.filter { region.contains(it) }.map { (it.bottom - it.top).toFloat() }.sorted()
+        val textHeightPx = (textHeights.getOrElse(textHeights.size / 2) { 0f } / baseScale) * zoom
+        eraseGridLines(prepared, minRulePixels(zoom, textHeightPx))
         val toBase = baseScale / zoom
         fun toPage(pieces: List<OcrPiece>) = pieces.map {
           it.copy(
@@ -144,6 +146,7 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
           "key: first=$inside " + passes.joinToString(" ") { "${it.name}=${validCellCount(it.pieces)}" } +
             " -> ${best?.name ?: "none"}",
         )
+        best?.let { notes.add("key rows (${it.name}): ${describeRows(it.pieces)}") }
         return best?.pieces
       } finally {
         prepared.recycle()

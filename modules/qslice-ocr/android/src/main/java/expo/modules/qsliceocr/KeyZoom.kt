@@ -17,8 +17,12 @@ internal const val MAX_ZOOM_SIDE = 3200f
 /** White border around the crop, in zoomed pixels; ML Kit reads edge characters better with room around them. */
 internal const val ZOOM_MARGIN = 48
 
-/** Region padding as a share of the page size. */
-private const val REGION_PAD = 0.015f
+/**
+ * Region padding as a share of the page size. Sideways it is wide: ML Kit can miss the first column's
+ * numbers, and the crop must still reach the table border on both sides.
+ */
+private const val REGION_PAD_X = 0.04f
+private const val REGION_PAD_Y = 0.015f
 
 /** A page without a heading counts as a key grid when this many pieces are bare numbers or letters. */
 private const val GRID_MIN_PIECES = 16
@@ -77,8 +81,8 @@ internal fun findKeyRegion(pieces: List<OcrPiece>, bitmapWidth: Int, bitmapHeigh
   }
   if (candidates.isEmpty()) return null
 
-  val padX = (bitmapWidth * REGION_PAD).toInt()
-  val padY = (bitmapHeight * REGION_PAD).toInt()
+  val padX = (bitmapWidth * REGION_PAD_X).toInt()
+  val padY = (bitmapHeight * REGION_PAD_Y).toInt()
   val region = PixelRegion(
     left = (candidates.minOf { it.left } - padX).coerceAtLeast(0),
     top = (candidates.minOf { it.top } - padY).coerceAtLeast(0),
@@ -125,4 +129,18 @@ internal fun groupIntoRows(words: List<OcrPiece>): List<OcrPiece> {
     val bottom = row.map { it.bottom }.sorted()[row.size / 2]
     row.sortedBy { it.left }.map { it.copy(top = top, bottom = bottom) }
   }
+}
+
+private const val ROWS_DUMP_CHARS = 700
+
+/** The pieces as text rows, cells joined by spaces and rows by " / ", for the dev log. */
+internal fun describeRows(pieces: List<OcrPiece>): String {
+  val rows = mutableListOf<MutableList<String>>()
+  var rowTop = Int.MIN_VALUE
+  for (piece in groupIntoRows(pieces)) {
+    if (rows.isEmpty() || piece.top != rowTop) rows.add(mutableListOf())
+    rows.last().add(piece.text)
+    rowTop = piece.top
+  }
+  return rows.joinToString(" / ") { it.joinToString(" ") }.take(ROWS_DUMP_CHARS)
 }

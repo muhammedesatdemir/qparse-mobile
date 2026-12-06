@@ -9,6 +9,13 @@ private const val DARK_LUMA = 140
 /** Table rules are at least this long in PDF points; letters and digits are far shorter. */
 internal const val MIN_LINE_POINTS = 24f
 
+/** A rule must also be this many text heights long, so a tall digit stem touching a cell border is never taken for one. */
+internal const val MIN_LINE_TEXT_HEIGHTS = 3f
+
+/** Shortest run, in bitmap pixels, that counts as a table rule. */
+internal fun minRulePixels(pixelsPerPoint: Float, textHeightPixels: Float): Int =
+  maxOf(MIN_LINE_POINTS * pixelsPerPoint, MIN_LINE_TEXT_HEIGHTS * textHeightPixels).toInt().coerceAtLeast(1)
+
 /** Pixels erased on each side of a rule, to catch its anti-aliased edge. */
 private const val EDGE_GROW = 1
 
@@ -55,10 +62,9 @@ internal fun markGridLines(cells: ByteArray, width: Int, height: Int, minRun: In
 }
 
 /** Whitens the long table rules of a grayscale bitmap in place, so they cannot be read as `F`, `|` or a cell border. */
-internal fun eraseGridLines(bitmap: Bitmap, pixelsPerPoint: Float) {
+internal fun eraseGridLines(bitmap: Bitmap, minRun: Int) {
   val width = bitmap.width
   val height = bitmap.height
-  val minRun = (MIN_LINE_POINTS * pixelsPerPoint).toInt().coerceAtLeast(1)
   val cells = ByteArray(width * height)
   val row = IntArray(width)
   for (y in 0 until height) {
