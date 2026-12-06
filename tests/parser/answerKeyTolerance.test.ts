@@ -131,3 +131,28 @@ describe('doubled letter reads', () => {
     expect(answers(items)).toBe('4B 5B');
   });
 });
+
+describe('fused neighbouring numbers', () => {
+  const letters = 'CDBECDACADEBDACEBABE'.split('');
+  const cells = (texts: string[], y: number) => texts.map((t, i) => textItem(t, 40 + i * 28, y));
+
+  it('splits `1920` into 19 and 20 and keeps every answer', () => {
+    const numbers = [...Array.from({ length: 18 }, (_, i) => String(i + 1)), '1920'];
+    const text = answers([...cells(numbers, 700), ...cells(letters, 680)]);
+    expect(text.split(' ')).toHaveLength(20);
+    expect(text).toContain('18A 19B 20E');
+  });
+
+  it('leaves a lone year alone', () => {
+    const numbers = [...Array.from({ length: 5 }, (_, i) => String(i + 1)), '2025'];
+    expect(answers([...cells(numbers, 700), ...cells(letters.slice(0, 6), 680)])).not.toContain('20');
+  });
+
+  it('does not turn a year after 19 into two numbers', () => {
+    const numbers = [...Array.from({ length: 19 }, (_, i) => String(i + 1)), '2026'];
+    const text = answers([...cells(numbers, 700), ...cells(letters, 680)]);
+    // The garbled token is repaired as one cell (20); it is never split into 20 and 26.
+    expect(text.split(' ')).toHaveLength(20);
+    expect(text).not.toContain('26');
+  });
+});

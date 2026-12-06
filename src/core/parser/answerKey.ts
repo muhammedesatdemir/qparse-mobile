@@ -141,6 +141,30 @@ function cellTokens(item: RawTextItem): string[] {
   return text.split(CELL_SEPARATORS).filter((token) => token !== '');
 }
 
+/**
+ * OCR may fuse two neighbouring number cells into one token (`1920`). A digit-only token of 3 to 6 digits is
+ * split in two only when the halves are `previous + 1` and `previous + 2`, so a lone year (`2025`) stays whole.
+ */
+function splitFusedNumbers(tokens: string[]): string[] {
+  const out: string[] = [];
+  let previous: number | null = null;
+  for (const token of tokens) {
+    if (/^\d{3,6}$/.test(token) && previous !== null) {
+      const at = [...Array(token.length - 1).keys()]
+        .map((k) => k + 1)
+        .find((k) => Number(token.slice(0, k)) === (previous as number) + 1 && Number(token.slice(k)) === (previous as number) + 2 && token[k] !== '0');
+      if (at !== undefined) {
+        out.push(token.slice(0, at), token.slice(at));
+        previous = Number(token.slice(at));
+        continue;
+      }
+    }
+    out.push(token);
+    previous = NUMBER_CELL_RE.test(token) ? Number(token) : null;
+  }
+  return out;
+}
+
 /** Question numbers for a row of number tokens; garbled tokens (`1O`, `l2`) are repaired from the sequence. */
 function rowNumbers(tokens: string[]): number[] | null {
   const parsed = tokens.map((token) => (NUMBER_CELL_RE.test(token) ? Number(token) : null));
@@ -157,7 +181,7 @@ function rowNumbers(tokens: string[]): number[] | null {
  * Needs no x alignment, so it survives cells that OCR spread unevenly or merged into one item.
  */
 function readRowsByIndex(items: RawTextItem[], key: AnswerKey): void {
-  const rows = groupRows(items).map((row) => row.flatMap(cellTokens));
+  const rows = groupRows(items).map((row) => splitFusedNumbers(row.flatMap(cellTokens)));
   for (let i = 0; i < rows.length - 1; i++) {
     const top = rows[i] ?? [];
     const bottom = rows[i + 1] ?? [];
