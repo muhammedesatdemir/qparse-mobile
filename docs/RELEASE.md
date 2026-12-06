@@ -43,8 +43,19 @@ QSLICE_UPLOAD_STORE_PASSWORD=...
 QSLICE_UPLOAD_KEY_PASSWORD=...
 ```
 
-then reference these properties in the `release` `signingConfig` of `android/app/build.gradle` after prebuild
-(`*.keystore` and `*.jks` are git-ignored).
+The config plugin `plugins/withReleaseSigning.js` (listed in `app.json`) adds a `release` signing config that reads
+these properties and points `buildTypes.release` at it on every `prebuild`, so nothing needs patching by hand.
+`*.keystore` and `*.jks` are git-ignored.
+
+Keep the properties in `~/.gradle/gradle.properties`, not in `android/gradle.properties`: `prebuild --clean` recreates
+`android/` and would delete them. If they are missing, Gradle prints a warning and the release bundle is not signed
+with your key. Verify any bundle before uploading:
+
+```
+keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab
+```
+
+The owner must be your upload certificate, not `CN=Android Debug`.
 
 ## Play Console
 
