@@ -7,18 +7,24 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 
 private const val TAG = "QsliceOcr"
-private const val LANGUAGES = "tur+eng"
+/** Key cells are digits and A-E only, so the English model is enough. */
+private const val LANGUAGES = "eng"
 private const val ASSET_DIR = "tessdata"
 
 /** Bump when the bundled models change so the copy in `filesDir` is refreshed. */
-private const val MODELS_VERSION = "tessdata_fast-1"
+private const val MODELS_VERSION = "tessdata_fast-eng-2"
 private const val STAMP_FILE = ".models-version"
+
+private val WHITESPACE = Regex("""\s+""")
+
+/** Collapses line breaks and runs of spaces, and turns the table bar into a space. */
+internal fun normalizeTessText(raw: String): String = raw.replace('|', ' ').replace(WHITESPACE, " ").trim()
 
 /** Characters a key cell can hold: digits, answer letters, the table bar and the space. */
 internal const val KEY_WHITELIST = "0123456789ABCDEabcde| "
 
 /**
- * Local Tesseract engine (`tur+eng`, `tessdata_fast`). One instance serves every page of a scan, and
+ * Local Tesseract engine (`eng`, `tessdata_fast`). One instance serves every page of a scan, and
  * [clear] frees the image and result buffers after each page. [close] releases the native engine.
  */
 internal class TesseractOcr private constructor(private val api: TessBaseAPI) : AutoCloseable {
@@ -98,6 +104,8 @@ internal class TesseractOcr private constructor(private val api: TessBaseAPI) : 
       val current = stamp.exists() && stamp.readText() == MODELS_VERSION && names.all { File(dir, it).length() > 0 }
       if (current) return true
 
+      // A model dropped from the assets (the Turkish one) must not linger in the app files.
+      dir.listFiles { file -> file.name.endsWith(".traineddata") && file.name !in names }?.forEach { it.delete() }
       for (name in names) {
         val target = File(dir, name)
         val partial = File(dir, "$name.part")

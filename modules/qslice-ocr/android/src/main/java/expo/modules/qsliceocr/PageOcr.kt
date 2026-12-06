@@ -19,13 +19,13 @@ private const val RENDER_SCALE = 2.7f
 private const val MAX_BITMAP_SIDE = 2400f
 
 /**
- * Renders pages one at a time. ML Kit finds the line boxes; Tesseract (`tur+eng`) re-reads each box so
- * Turkish letters survive, and reads answer key tables on its own. Every bitmap is recycled right after use.
+ * Renders pages one at a time. ML Kit reads every page; Tesseract only re-reads the table of an answer key
+ * page (digits and A-E). Every bitmap is recycled right after use.
  */
 internal class PageOcr(private val context: Context) : AutoCloseable {
   private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
-  /** Started on first use. `null` means Tesseract could not start and ML Kit text is used alone. */
+  /** Started on first key page. `null` means Tesseract could not start and ML Kit text is used alone. */
   private var tessEngine: TesseractOcr? = null
   private var tessStarted = false
   private val tess: TesseractOcr?
@@ -55,7 +55,8 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
         try {
           val boxes = readBoxes(prepared, width / 2)
           region = findKeyRegion(boxes, width, height)
-          pieces = rereadBody(prepared, boxes, region, notes)
+          pieces = boxes
+          notes.add("engine=mlkit")
         } finally {
           prepared.recycle()
         }
@@ -87,29 +88,9 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
     return text.textBlocks.flatMap { it.lines }.flatMap { splitAtGaps(it, axisX) }
   }
 
-  /** Re-reads every box outside the key table with Tesseract; ML Kit text stays where Tesseract is blank or implausible. */
-  private fun rereadBody(prepared: Bitmap, boxes: List<OcrPiece>, region: PixelRegion?, notes: MutableList<String>): List<OcrPiece> {
-    val engine = tess
-    if (engine == null) {
-      notes.add("engine=mlkit (tesseract unavailable)")
-      return boxes
-    }
-    var tried = 0
-    var replaced = 0
-    val result = boxes.map { piece ->
-      if (region?.contains(piece) == true) return@map piece
-      tried++
-      val (reread, changed) = rereadPiece(engine, prepared, piece, null)
-      if (changed) replaced++
-      reread
-    }
-    notes.add("engine=hybrid tess=$replaced/$tried")
-    return result
-  }
-
   /**
    * Re-renders only the key table at a higher zoom with a white border, erases its grid lines and reads it
-   * three ways: ML Kit alone, ML Kit boxes re-read by whitelisted Tesseract, and Tesseract on the whole table.
+   * two ways: ML Kit alone, and whitelisted Tesseract on the whole table with its words grouped into rows.
    * The pass with the most valid cells is returned in first-pass pixel coordinates. `null` when the zoom
    * would not enlarge anything.
    */
@@ -155,8 +136,7 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
         val boxes = readBoxes(prepared, prepared.width / 2)
         val passes = mutableListOf(KeyPass("mlkit-clean", toPage(boxes)))
         tess?.let { engine ->
-          passes.add(KeyPass("tess-cells", toPage(boxes.map { rereadPiece(engine, prepared, it, KEY_WHITELIST).first })))
-          passes.add(KeyPass("tess-sparse", toPage(engine.readWords(prepared, KEY_WHITELIST))))
+          passes.add(KeyPass("tess-sparse", toPage(groupIntoRows(engine.readWords(prepared, KEY_WHITELIST)))))
         }
         val best = bestKeyPass(passes)
         val inside = validCellCount(first.filter { region.contains(it) })

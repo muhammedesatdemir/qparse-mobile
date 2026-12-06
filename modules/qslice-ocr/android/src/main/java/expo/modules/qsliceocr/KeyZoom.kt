@@ -1,6 +1,7 @@
 package expo.modules.qsliceocr
 
 import java.util.Locale
+import kotlin.math.abs
 
 /*
  * Answer key tables are small on a full page, so single-digit cells get lost. After the first pass a key
@@ -101,3 +102,27 @@ internal data class KeyPass(val name: String, val pieces: List<OcrPiece>)
 
 /** The pass with the most valid cells; on a tie the earlier pass wins, so list the preferred reader first. */
 internal fun bestKeyPass(passes: List<KeyPass>): KeyPass? = passes.maxByOrNull { validCellCount(it.pieces) }
+
+/** Row height share within which two word centers count as the same table row. */
+private const val ROW_TOLERANCE = 0.5f
+
+/**
+ * Groups loose words into horizontal rows by vertical center (tolerance: half the median word height),
+ * orders each row left to right and snaps its words to the row's median top and bottom, so a row of
+ * cells reads as one clean line even when single boxes sit a few pixels off. Rows come out top to bottom.
+ */
+internal fun groupIntoRows(words: List<OcrPiece>): List<OcrPiece> {
+  if (words.isEmpty()) return words
+  val tolerance = words.map { it.bottom - it.top }.sorted()[words.size / 2] * ROW_TOLERANCE
+  val rows = mutableListOf<MutableList<OcrPiece>>()
+  for (word in words.sortedBy { it.top + it.bottom }) {
+    val center = (word.top + word.bottom) / 2f
+    val row = rows.lastOrNull()?.takeIf { abs(center - it.map { w -> (w.top + w.bottom) / 2f }.average()) <= tolerance }
+    if (row != null) row.add(word) else rows.add(mutableListOf(word))
+  }
+  return rows.flatMap { row ->
+    val top = row.map { it.top }.sorted()[row.size / 2]
+    val bottom = row.map { it.bottom }.sorted()[row.size / 2]
+    row.sortedBy { it.left }.map { it.copy(top = top, bottom = bottom) }
+  }
+}

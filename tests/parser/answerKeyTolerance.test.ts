@@ -95,3 +95,24 @@ describe('rows read as whole lines', () => {
     expect(answers(items)).toBe('2D');
   });
 });
+
+describe('row-grouped table cells (number row above letter row)', () => {
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const letters = ['C', 'E', 'A', 'D', 'B', 'C', 'A', 'E', 'D', 'B'];
+
+  it('pairs every cell of a clean two-row table, including 2, 4 and 9', () => {
+    const items = [
+      ...numbers.map((n, i) => textItem(String(n), 60 + i * 45, 700)),
+      ...letters.map((l, i) => textItem(l, 60 + i * 45, 680)),
+    ];
+    expect(answers(items)).toBe(numbers.map((n, i) => `${n}${letters[i]}`).join(' '));
+  });
+
+  it('is not thrown off by items listed in a different order than the table reads', () => {
+    const items = [
+      ...numbers.map((n, i) => textItem(String(n), 60 + i * 45, 700)),
+      ...letters.map((l, i) => textItem(l, 60 + i * 45, 680)),
+    ].reverse();
+    expect(answers(items)).toBe(numbers.map((n, i) => `${n}${letters[i]}`).join(' '));
+  });
+});
