@@ -1,0 +1,15 @@
+# QSlice
+
+> QSlice is a free Android app by Demrivo that turns a user's own digital or scanned exam PDF into an offline, resettable multiple-choice quiz. Parsing and OCR run on the device. The release build has no INTERNET permission, no ads, no accounts and no analytics.
+
+- Package: com.demrivo.qslice
+- Publisher: Demrivo (Muhammed Esat Demir), support.demrivo@gmail.com
+- Platform: Android. Interface languages: English, Turkish. Price: free.
+- Google Play: https://play.google.com/store/apps/details?id=com.demrivo.qslice
+
+## Pages
+
+- [QSlice (English)](https://muhammedesatdemir.github.io/qparse-mobile/): product overview, how it works, features, FAQ
+- [QSlice (Türkçe)](https://muhammedesatdemir.github.io/qparse-mobile/tr/): Turkish version of the same page
+- [Privacy Policy / Gizlilik Politikası](https://muhammedesatdemir.github.io/qparse-mobile/privacy/): bilingual policy used for Google Play
+- [Full reference for LLMs](https://muhammedesatdemir.github.io/qparse-mobile/llms-full.txt): all facts and FAQ in one file

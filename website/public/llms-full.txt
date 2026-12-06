@@ -1,0 +1,94 @@
+# QSlice
+
+> QSlice is a free Android app by Demrivo that turns a user's own digital or scanned exam PDF into an offline, resettable multiple-choice quiz. Parsing and OCR run on the device. The release build has no INTERNET permission, no ads, no accounts and no analytics.
+
+- Package: com.demrivo.qslice
+- Publisher: Demrivo (Muhammed Esat Demir), support.demrivo@gmail.com
+- Platform: Android. Interface languages: English, Turkish. Price: free.
+- Google Play: https://play.google.com/store/apps/details?id=com.demrivo.qslice
+
+## Pages
+
+- [QSlice (English)](https://muhammedesatdemir.github.io/qparse-mobile/): product overview, how it works, features, FAQ
+- [QSlice (Türkçe)](https://muhammedesatdemir.github.io/qparse-mobile/tr/): Turkish version of the same page
+- [Privacy Policy / Gizlilik Politikası](https://muhammedesatdemir.github.io/qparse-mobile/privacy/): bilingual policy used for Google Play
+- [Full reference for LLMs](https://muhammedesatdemir.github.io/qparse-mobile/llms-full.txt): all facts and FAQ in one file
+
+## What QSlice does
+
+1. Import: the user picks a digital or scanned exam PDF with Android's system file picker.
+2. Parse: pdf.js extracts text coordinates; Google ML Kit Text Recognition and Tesseract OCR read scanned pages. A pure TypeScript parser rebuilds two-column layouts into questions, options A-E and answer key tables.
+3. Study: Practice Mode gives instant green/red feedback; Exam Mode hides answers and shows a score breakdown at the end. Focus View shows one question at a time; List View scrolls the whole test.
+
+Other features: answer key table matching (including fused number rows), an editor for questions, options and answers, attempt history with scores, unlimited resets.
+
+## Privacy facts
+
+- No servers, no accounts, no ads, no analytics or telemetry.
+- Release builds remove android.permission.INTERNET at the manifest level; Android blocks all network access for the app.
+- All processing (pdf.js, ML Kit, Tesseract) happens on the device.
+- Data lives in the app's private sandbox storage; allowBackup is false.
+- Intended for ages 13 and up; not directed at children under 13.
+- The app ships with no exam content; users import their own files.
+
+## Known limits
+
+- Images, figures and formulas inside questions are not imported, only text.
+- Side-by-side or table-style options may be misread.
+- OCR can make mistakes; scanned questions should be checked. Missing answers can be entered by hand.
+- Works best with two-column multiple-choice PDFs with options A-E.
+
+## Use cases
+
+English: university past papers, standardized test prep, certification mock exams, language proficiency tests, self-study worksheets.
+Turkish: YKS, KPSS, AÖF (Açıköğretim), DGS, ALES, YDS, TUS, ehliyet sınavları, üniversite vize-final çıkmış soruları.
+
+## FAQ (English)
+
+### Can QSlice convert scanned PDFs without internet?
+Yes. On Android, QSlice reads scanned image PDFs with on-device OCR using Google ML Kit Text Recognition and Tesseract. No internet connection is needed, and the release build has no INTERNET permission. OCR can make mistakes, so check scanned questions and fix them in the editor.
+
+### Does QSlice upload my PDFs to a server?
+No. QSlice has no server and the release build removes the INTERNET permission, so the app cannot send data over the network. Your PDFs are read on the device, and questions, answers and attempt history stay in the app's private local database.
+
+### How does answer key matching work?
+QSlice looks for an answer key table in the PDF, reads question numbers with their letters A–E, and links each answer to its question. Rows where numbers run together are split. If a key is missing or wrong, you can enter or correct answers by hand.
+
+### Is QSlice free, and does it show ads?
+QSlice is free to install, with zero ads, no account and no analytics. It includes no exam content, so you import your own files. Everything works offline once installed, because the release build needs no network access at all.
+
+### What is the difference between Practice Mode and Exam Mode?
+Practice Mode shows green or red feedback and the correct answer right after each choice. Exam Mode hides answers while you work, then shows your score, correct, wrong and blank counts, and an answer review at the end.
+
+### Which PDFs give the best results?
+Two-column multiple-choice exam PDFs with options A–E work best. Images, figures and formulas inside questions are not imported, only text, and side-by-side or table-style options may be misread. Review imported questions before relying on them.
+
+### Which platform and languages does QSlice support?
+QSlice is an Android app with an English and Turkish interface. It is published on Google Play as com.demrivo.qslice. Turkish exam PDFs, including Turkish letters, are an explicit focus of the parser and OCR.
+
+## SSS (Türkçe)
+
+### QSlice taranmış PDF'leri internetsiz dönüştürebilir mi?
+Evet. Android'de QSlice, taranmış görsel PDF'leri Google ML Kit Text Recognition ve Tesseract ile cihaz içinde OCR yaparak okur. İnternet bağlantısı gerekmez ve yayın sürümünde INTERNET izni yoktur. OCR hata yapabilir, bu yüzden taranmış soruları kontrol edip düzenleyicide düzelt.
+
+### QSlice PDF'lerimi bir sunucuya yükler mi?
+Hayır. QSlice'ın sunucusu yoktur ve yayın sürümü INTERNET iznini kaldırır, bu yüzden uygulama ağ üzerinden veri gönderemez. PDF'lerin cihazda okunur; sorular, cevaplar ve deneme geçmişi uygulamanın özel yerel veritabanında kalır.
+
+### Cevap anahtarı eşleştirme nasıl çalışır?
+QSlice PDF'teki cevap anahtarı tablosunu arar, soru numaralarını A–E harfleriyle okur ve her cevabı sorusuna bağlar. Rakamların yapıştığı satırlar ayrılır. Anahtar eksik ya da yanlışsa cevapları elle girebilir veya düzeltebilirsin.
+
+### QSlice ücretsiz mi, reklam gösterir mi?
+QSlice'ı yüklemek ücretsizdir; sıfır reklam, hesap ve analitik içerir. Hiçbir sınav içeriğiyle gelmez, kendi dosyalarını içe aktarırsın. Yüklendikten sonra her şey çevrimdışı çalışır, çünkü yayın sürümü hiç ağ erişimi istemez.
+
+### Alıştırma Modu ile Sınav Modu arasındaki fark nedir?
+Alıştırma Modu her seçimden hemen sonra yeşil veya kırmızı geri bildirimi ve doğru cevabı gösterir. Sınav Modu çözerken cevapları gizler; sonunda puanını, doğru, yanlış ve boş sayılarını ve cevap incelemesini gösterir.
+
+### Hangi PDF'lerde en iyi sonuç alınır?
+A–E şıklı, iki sütunlu çoktan seçmeli sınav PDF'leri en iyi sonucu verir. Sorulardaki görseller, şekiller ve formüller aktarılmaz, yalnızca metin alınır; yan yana ya da tablo biçimli şıklar yanlış okunabilir. İçe aktarılan soruları güvenmeden önce kontrol et.
+
+### QSlice hangi platformu ve dilleri destekler?
+QSlice, İngilizce ve Türkçe arayüzlü bir Android uygulamasıdır ve Google Play'de com.demrivo.qslice olarak yayımlanır. Türkçe harfler dahil Türkçe sınav PDF'leri ayrıştırıcının ve OCR'ın özel odağıdır.
+
+## Contact
+
+Demrivo, Muhammed Esat Demir: support.demrivo@gmail.com
