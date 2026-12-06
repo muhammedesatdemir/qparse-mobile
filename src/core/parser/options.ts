@@ -47,8 +47,18 @@ export function repairRomanOption(text: string): string {
 
 const TRAILING_LETTER_RE = /^(.*\S)\s+[A-E]$/;
 const YEAR_RANGE_RE = /\b20\d\d\s*[-–]\s*20\d\d\b/;
-/** A running term stamp such as "2025-2026 GÜZ ARA -A" glued to the end of the last option. */
-const TERM_STAMP_RE = /\s+20\d\d\s*[-–]\s*20\d\d(?:\s+\S+){0,4}$/;
+const TERM_WORDS = String.raw`(?:G[ÜUüu]Z|BAHAR|YAZ|YARIYIL|D[ÖOöo]NEM[İIiı]?|OKULU|ARA|SONU|F[İIiı]NAL|V[İIiı]ZE|B[ÜUüu]T[ÜUüu]NLEME|MAZERET|SINAVI?)`;
+const BOOKLET_TAIL = String.raw`(?:\s*[-–]\s*[A-D])?`;
+/**
+ * A running term stamp glued to the end of the last option: a year range (`2025-2026 GÜZ ARA -A`), or a
+ * single year followed by term words and an optional booklet letter (`2026 YAZ OKULU -A`, `2026 DÖNEM SONU`).
+ */
+const TERM_STAMP_RES: readonly RegExp[] = [
+  /\s+20\d\d\s*[-–]\s*20\d\d(?:\s+\S+){0,4}$/,
+  new RegExp(String.raw`\s+20\d\d(?:\s+${TERM_WORDS}\.?){1,4}${BOOKLET_TAIL}$`, 'i'),
+];
+/** A year followed by a term word, e.g. in a sibling option: then such text is a genuine answer shape. */
+const YEAR_TERM_RE = new RegExp(String.raw`\b20\d\d\s+${TERM_WORDS}\b`, 'i');
 
 /**
  * Cleans residue from the last option only, and only when no sibling shows the same shape, so genuine
@@ -62,7 +72,9 @@ export function cleanOptionNoise(options: ParsedOption[]): ParsedOption[] {
   const others = options.slice(0, -1);
 
   let text = last.text;
-  if (!others.some((o) => YEAR_RANGE_RE.test(o.text))) text = text.replace(TERM_STAMP_RE, '').trim();
+  if (!others.some((o) => YEAR_RANGE_RE.test(o.text) || YEAR_TERM_RE.test(o.text))) {
+    for (const stamp of TERM_STAMP_RES) text = text.replace(stamp, '').trim();
+  }
   const stripped = TRAILING_LETTER_RE.exec(text);
   if (stripped && !others.some((o) => TRAILING_LETTER_RE.test(o.text))) text = stripped[1] ?? text;
   text = text.replace(/\s*[-–]\s*$/, '');

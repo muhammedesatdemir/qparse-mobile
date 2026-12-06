@@ -1,5 +1,7 @@
 import { KEY_HEADING_RE, findCompactKeyStart, looksLikeKeyGrid, parseAnswerKey } from './answerKey';
 import type { AnswerKey } from './answerKey';
+import { chooseKeyGroup, findBookletLetter, headingLetter } from './keyGroups';
+import type { KeyGroup } from './keyGroups';
 import { splitColumns } from './columns';
 import { filterPageItems } from './filters';
 import { buildLines } from './lines';
@@ -33,32 +35,43 @@ function applyKey(question: ParsedQuestion, key: AnswerKey): ParsedQuestion {
   return { ...question, correctOption: answer ?? null, isUpdated: updated !== undefined, warnings };
 }
 
+/** A page of questions (many `A)`-style options) rather than a key table. */
+function isQuestionPage(items: RawTextItem[]): boolean {
+  return items.filter((item) => /^[A-E]\s*\)/.test(item.str.trim())).length >= 4;
+}
+
 /** Never throws on bad layout; problems are reported through `warnings`. */
 export function parseExam(pages: RawPage[]): ParsedExam {
   const warnings: string[] = [];
   const bodyLines: string[] = [];
-  const keyRegions: RawTextItem[][] = [];
+  const groups: KeyGroup[] = [];
   let inKeySection = false;
+  let skippingBooklet = false;
+  let questionLetter: string | null = null;
 
   for (const page of pages) {
     const items = filterPageItems(page);
     let body = items;
 
-    if (inKeySection) {
+    if (page === pages[0]) questionLetter = findBookletLetter(items);
+
+    const heading = items.find((item) => KEY_HEADING_RE.test(item.str));
+    if (inKeySection && !heading) {
+      // Later booklets bring their own question pages; they belong to neither body nor key.
       body = [];
-      keyRegions.push(items);
-    } else {
-      const heading = items.find((item) => KEY_HEADING_RE.test(item.str));
-      if (heading) {
-        inKeySection = true;
-        body = items.filter((item) => item.y > heading.y);
-        keyRegions.push(items.filter((item) => item.y <= heading.y));
-      } else if (looksLikeKeyGrid(items)) {
-        // OCR may miss the heading; a page that is mostly bare numbers and letters is still the key.
-        inKeySection = true;
-        body = [];
-        keyRegions.push(items);
-      }
+      if (isQuestionPage(items)) skippingBooklet = true;
+      if (!skippingBooklet) groups[groups.length - 1]?.regions.push(items);
+    } else if (heading) {
+      // Every key heading opens a new group, so booklet B's key can never overwrite booklet A's.
+      body = inKeySection ? [] : items.filter((item) => item.y > heading.y);
+      skippingBooklet = false;
+      inKeySection = true;
+      groups.push({ letter: headingLetter(items, heading), regions: [items.filter((item) => item.y <= heading.y)] });
+    } else if (looksLikeKeyGrid(items)) {
+      // OCR may miss the heading; a page that is mostly bare numbers and letters is still the key.
+      inKeySection = true;
+      body = [];
+      groups.push({ letter: null, regions: [items] });
     }
     for (const group of splitColumns(body, page.width, page.height)) bodyLines.push(...buildLines(group));
   }
@@ -72,9 +85,15 @@ export function parseExam(pages: RawPage[]): ParsedExam {
   if (parsed.length === 0) warnings.push('No questions were found.');
 
   let questions = parsed;
-  const hasKeySource = keyRegions.length > 0 || compactLines.length > 0;
+  const hasKeySource = groups.length > 0 || compactLines.length > 0;
   if (hasKeySource) {
-    const { key, warnings: keyWarnings } = parseAnswerKey(keyRegions, compactLines);
+    const parsedGroups = groups.map((group) => ({ group, result: parseAnswerKey(group.regions, []) }));
+    const chosen = chooseKeyGroup(
+      parsedGroups.map((entry) => ({ ...entry, letter: entry.group.letter, regions: entry.group.regions })),
+      questionLetter,
+      (entry) => entry.result.key.answers.size > 0,
+    );
+    const { key, warnings: keyWarnings } = chosen && compactLines.length === 0 ? chosen.result : parseAnswerKey(chosen?.group.regions ?? [], compactLines);
     warnings.push(...keyWarnings);
     questions = parsed.map((question) => applyKey(question, key));
 

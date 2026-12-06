@@ -1,0 +1,97 @@
+package expo.modules.qsliceocr
+
+import java.util.Locale
+
+/*
+ * Answer key tables are small on a full page, so single-digit cells get lost. After the first pass a key
+ * page is read once more, zoomed in on the table only. The pass with more valid cells wins.
+ */
+
+/** Pixels per PDF point for the zoomed pass (the page pass uses 2.7). */
+internal const val ZOOM_SCALE = 4f
+
+/** Longest side of the zoomed bitmap, margin included. */
+internal const val MAX_ZOOM_SIDE = 3200f
+
+/** White border around the crop, in zoomed pixels; ML Kit reads edge characters better with room around them. */
+internal const val ZOOM_MARGIN = 48
+
+/** Region padding as a share of the page size. */
+private const val REGION_PAD = 0.015f
+
+/** A page without a heading counts as a key grid when this many pieces are bare numbers or letters. */
+private const val GRID_MIN_PIECES = 16
+private const val GRID_MIN_SHARE = 0.6f
+
+private const val MAX_QUESTION_NUMBER = 200
+
+private val HEADING_RE = Regex("""cevap\s*anahtar|answer\s*key""", RegexOption.IGNORE_CASE)
+private val NUMBER_RE = Regex("""^\d{1,3}[.):]?$""")
+private val LETTERS_RE = Regex("""^[A-Ea-e]{1,5}$""")
+
+/** Region of the page, in bitmap pixels. */
+internal data class PixelRegion(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+  val width get() = right - left
+  val height get() = bottom - top
+  fun contains(piece: OcrPiece): Boolean {
+    val cx = (piece.left + piece.right) / 2
+    val cy = (piece.top + piece.bottom) / 2
+    return cx in left..right && cy in top..bottom
+  }
+}
+
+private fun tokens(text: String): List<String> = text.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+
+private fun isNumberToken(token: String): Boolean =
+  NUMBER_RE.matches(token) && (token.trimEnd('.', ')', ':').toIntOrNull() ?: Int.MAX_VALUE) in 1..MAX_QUESTION_NUMBER
+
+/** Number of question-number and answer-letter cells in the pieces: the score of a reading pass. */
+internal fun validCellCount(pieces: List<OcrPiece>): Int = pieces.sumOf { piece ->
+  tokens(piece.text).sumOf { token ->
+    when {
+      isNumberToken(token) -> 1
+      LETTERS_RE.matches(token) -> token.length
+      else -> 0
+    }
+  }
+}
+
+private fun isCellPiece(piece: OcrPiece): Boolean {
+  val parts = tokens(piece.text)
+  return parts.isNotEmpty() && parts.all { isNumberToken(it) || LETTERS_RE.matches(it) }
+}
+
+/**
+ * The table region of a key page, or `null` when the page does not look like one: either below a
+ * "Cevap Anahtarı" / "Answer Key" heading, or the bounding box of a dense grid of bare cells.
+ */
+internal fun findKeyRegion(pieces: List<OcrPiece>, bitmapWidth: Int, bitmapHeight: Int): PixelRegion? {
+  val heading = pieces.firstOrNull { HEADING_RE.containsMatchIn(it.text.lowercase(Locale.ROOT)) }
+  val candidates = if (heading != null) {
+    pieces.filter { it.top >= heading.bottom - (heading.bottom - heading.top) / 2 && it !== heading }
+  } else {
+    val cells = pieces.filter(::isCellPiece)
+    if (cells.size < GRID_MIN_PIECES || cells.size.toFloat() / pieces.size < GRID_MIN_SHARE) return null
+    cells
+  }
+  if (candidates.isEmpty()) return null
+
+  val padX = (bitmapWidth * REGION_PAD).toInt()
+  val padY = (bitmapHeight * REGION_PAD).toInt()
+  val region = PixelRegion(
+    left = (candidates.minOf { it.left } - padX).coerceAtLeast(0),
+    top = (candidates.minOf { it.top } - padY).coerceAtLeast(0),
+    right = (candidates.maxOf { it.right } + padX).coerceAtMost(bitmapWidth),
+    bottom = (candidates.maxOf { it.bottom } + padY).coerceAtMost(bitmapHeight),
+  )
+  return if (region.width > 0 && region.height > 0) region else null
+}
+
+/**
+ * Merges the two passes. When the zoomed pass reads more cells it replaces the first pass inside the
+ * region; otherwise the first pass is kept untouched. `zoomed` is already in first-pass pixel coordinates.
+ */
+internal fun mergeKeyPasses(first: List<OcrPiece>, zoomed: List<OcrPiece>, region: PixelRegion): List<OcrPiece> {
+  val inside = first.filter { region.contains(it) }
+  return if (validCellCount(zoomed) > validCellCount(inside)) first.filterNot { region.contains(it) } + zoomed else first
+}

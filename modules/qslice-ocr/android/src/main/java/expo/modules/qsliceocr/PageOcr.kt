@@ -1,16 +1,11 @@
 package expo.modules.qsliceocr
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
-import android.graphics.Rect
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.math.min
@@ -21,19 +16,6 @@ private const val RENDER_SCALE = 2.7f
 
 /** Longest bitmap side in pixels; keeps memory bounded for oversized pages. */
 private const val MAX_BITMAP_SIDE = 2400f
-
-/**
- * Contrast curve applied before recognition: grays darker than BLACK_POINT stay black, grays lighter
- * than WHITE_POINT become white (pale diagonal watermarks vanish), values in between are stretched.
- */
-private const val BLACK_POINT = 90f
-private const val WHITE_POINT = 190f
-
-/** A horizontal gap wider than this many line heights always splits a line in two. */
-private const val SPLIT_GAP_FACTOR = 2.2f
-
-/** A gap that spans the page's middle axis splits a line already beyond this many line heights (column gutter). */
-private const val AXIS_GAP_FACTOR = 1.0f
 
 /** Renders pages one at a time and reads them with ML Kit. Every bitmap is recycled right after use. */
 internal class PageOcr : AutoCloseable {
@@ -47,90 +29,80 @@ internal class PageOcr : AutoCloseable {
       val height = (page.height * scale).roundToInt().coerceAtLeast(1)
 
       val rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-      val prepared: Bitmap
-      try {
+      var pieces = try {
         rendered.eraseColor(Color.WHITE) // PdfRenderer leaves transparent pixels where the page has no paint
         page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        prepared = whitenLightGray(rendered)
+        read(rendered, width / 2)
       } finally {
         rendered.recycle()
       }
 
-      try {
-        val text = Tasks.await(recognizer.process(InputImage.fromBitmap(prepared, 0)))
-        val lines = text.textBlocks.flatMap { it.lines }.flatMap { splitAtGaps(it, width / 2) }
-        return mapOf(
-          "pageNumber" to pageNumber,
-          "pageWidth" to page.width,
-          "pageHeight" to page.height,
-          "bitmapWidth" to width,
-          "bitmapHeight" to height,
-          "lines" to lines,
-        )
-      } finally {
-        prepared.recycle()
+      // At most one extra pass per page, and only on answer key pages (battery and heat).
+      val region = findKeyRegion(pieces, width, height)
+      if (region != null) {
+        val zoomed = readZoomed(page, region, scale)
+        if (zoomed != null) pieces = mergeKeyPasses(pieces, zoomed, region)
       }
+
+      return mapOf(
+        "pageNumber" to pageNumber,
+        "pageWidth" to page.width,
+        "pageHeight" to page.height,
+        "bitmapWidth" to width,
+        "bitmapHeight" to height,
+        "lines" to pieces.map { it.toMap() },
+      )
+    }
+  }
+
+  /** Whitens pale gray with a per-page white point, then recognizes. The input bitmap stays the caller's. */
+  private fun read(source: Bitmap, axisX: Int): List<OcrPiece> {
+    val prepared = whitenLightGray(source, whitePointFromHistogram(sampleHistogram(source)))
+    try {
+      val text = Tasks.await(recognizer.process(InputImage.fromBitmap(prepared, 0)))
+      return text.textBlocks.flatMap { it.lines }.flatMap { splitAtGaps(it, axisX) }
+    } finally {
+      prepared.recycle()
+    }
+  }
+
+  /**
+   * Re-renders only the key table at a higher zoom with a white border and reads it. The result is
+   * mapped back to first-pass pixel coordinates. `null` when the zoom would not enlarge anything.
+   */
+  private fun readZoomed(page: PdfRenderer.Page, region: PixelRegion, baseScale: Float): List<OcrPiece>? {
+    val leftPt = region.left / baseScale
+    val topPt = region.top / baseScale
+    val widthPt = region.width / baseScale
+    val heightPt = region.height / baseScale
+    val zoom = min(ZOOM_SCALE, (MAX_ZOOM_SIDE - 2 * ZOOM_MARGIN) / maxOf(widthPt, heightPt))
+    if (zoom <= baseScale * 1.2f) return null
+
+    val bitmap = Bitmap.createBitmap(
+      (widthPt * zoom).roundToInt() + 2 * ZOOM_MARGIN,
+      (heightPt * zoom).roundToInt() + 2 * ZOOM_MARGIN,
+      Bitmap.Config.ARGB_8888,
+    )
+    try {
+      bitmap.eraseColor(Color.WHITE)
+      val transform = Matrix().apply {
+        setScale(zoom, zoom)
+        postTranslate(ZOOM_MARGIN - leftPt * zoom, ZOOM_MARGIN - topPt * zoom)
+      }
+      page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+      val toBase = baseScale / zoom
+      return read(bitmap, bitmap.width / 2).map {
+        it.copy(
+          left = region.left + ((it.left - ZOOM_MARGIN) * toBase).roundToInt(),
+          top = region.top + ((it.top - ZOOM_MARGIN) * toBase).roundToInt(),
+          right = region.left + ((it.right - ZOOM_MARGIN) * toBase).roundToInt(),
+          bottom = region.top + ((it.bottom - ZOOM_MARGIN) * toBase).roundToInt(),
+        )
+      }
+    } finally {
+      bitmap.recycle()
     }
   }
 
   override fun close() = recognizer.close()
 }
-
-/** Grayscale plus a linear levels stretch, drawn through a `ColorMatrixColorFilter`. */
-private fun whitenLightGray(source: Bitmap): Bitmap {
-  val gain = 255f / (WHITE_POINT - BLACK_POINT)
-  val offset = -BLACK_POINT * gain
-  val matrix = ColorMatrix().apply { setSaturation(0f) }
-  matrix.postConcat(
-    ColorMatrix(
-      floatArrayOf(
-        gain, 0f, 0f, 0f, offset,
-        0f, gain, 0f, 0f, offset,
-        0f, 0f, gain, 0f, offset,
-        0f, 0f, 0f, 1f, 0f,
-      ),
-    ),
-  )
-  val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-  val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) }
-  Canvas(result).drawBitmap(source, 0f, 0f, paint)
-  return result
-}
-
-/**
- * ML Kit sometimes returns one wide line that runs across both columns of a two-column page.
- * Walk the words and cut the line wherever there is a big horizontal gap, so each column keeps its own box.
- */
-private fun splitAtGaps(line: Text.Line, axisX: Int): List<Map<String, Any>> {
-  val box = line.boundingBox ?: return emptyList()
-  val words = line.elements.filter { it.boundingBox != null }
-  if (words.size < 2) return listOf(piece(line.text, box, line.angle))
-
-  val lineHeight = maxOf(box.height(), words.maxOf { it.boundingBox!!.height() }).toFloat()
-  val parts = mutableListOf(mutableListOf(words.first()))
-  for (i in 1 until words.size) {
-    val previous = words[i - 1].boundingBox!!
-    val next = words[i].boundingBox!!
-    val gap = next.left - previous.right
-    val spansAxis = previous.right < axisX && next.left > axisX
-    if (gap > SPLIT_GAP_FACTOR * lineHeight || (spansAxis && gap > AXIS_GAP_FACTOR * lineHeight)) {
-      parts.add(mutableListOf())
-    }
-    parts.last().add(words[i])
-  }
-
-  return parts.map { part ->
-    val union = Rect(part.first().boundingBox!!)
-    part.forEach { union.union(it.boundingBox!!) }
-    piece(part.joinToString(" ") { it.text }, union, line.angle)
-  }
-}
-
-private fun piece(text: String, box: Rect, angle: Float): Map<String, Any> = mapOf(
-  "text" to text,
-  "left" to box.left,
-  "top" to box.top,
-  "right" to box.right,
-  "bottom" to box.bottom,
-  "angle" to angle,
-)
