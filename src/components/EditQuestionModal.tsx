@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas, width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm },
   title: { fontSize: font.heading, fontWeight: '700', color: colors.text },
-  content: { padding: space.lg, gap: space.lg },
+  content: { padding: space.lg, paddingBottom: space.xl * 3, gap: space.lg },
   field: { gap: space.xs },
   label: { fontSize: font.small, fontWeight: '600', color: colors.muted },
   input: {

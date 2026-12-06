@@ -147,7 +147,6 @@ export default function QuizScreen() {
         )}
         <View style={styles.grow} />
         <IconButton name={currentView === 'focus' ? 'list-outline' : 'document-text-outline'} label={t('switchView')} onPress={() => setView(currentView === 'focus' ? 'list' : 'focus')} />
-        {currentView === 'focus' && question ? <IconButton name="create-outline" label={t('editQuestion')} onPress={() => setEditing(question)} /> : null}
         <IconButton name="ellipsis-horizontal" label={t('moreOptions')} onPress={() => setMenuOpen(true)} />
       </View>
       <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>

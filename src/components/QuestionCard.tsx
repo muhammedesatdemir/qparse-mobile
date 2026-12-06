@@ -29,6 +29,8 @@ function optionState(question: StoredQuestion, label: OptionLabel, selected: Opt
 export const QuestionCard = memo(function QuestionCard({ question, selected, reveal, onSelect, onEdit }: QuestionCardProps) {
   const { t } = useI18n();
   const canSelect = onSelect !== undefined && !question.isCancelled;
+  // Once the answer is shown, options that are neither picked nor correct fade back.
+  const decided = reveal && !question.isCancelled && question.correctOption !== null;
   const press = useCallback((label: string) => onSelect?.(question, label as OptionLabel), [onSelect, question]);
   return (
     <View style={styles.card}>
@@ -37,7 +39,7 @@ export const QuestionCard = memo(function QuestionCard({ question, selected, rev
         {question.isCancelled ? <Badge label={t('cancelledBadge')} tone="warn" /> : null}
         {question.edited ? <Badge label={t('editedBadge')} tone="neutral" /> : null}
         <View style={styles.spacer} />
-        {onEdit ? <IconButton name="create-outline" label={t('editQuestion')} onPress={() => onEdit(question)} color={colors.muted} /> : null}
+        {onEdit ? <IconButton name="create-outline" label={t('editQuestion')} onPress={() => onEdit(question)} color={colors.faint} /> : null}
       </View>
       <Text style={styles.stem}>{question.text}</Text>
       {question.isCancelled ? <Text style={styles.note}>{t('cancelledNote')}</Text> : null}
@@ -48,6 +50,7 @@ export const QuestionCard = memo(function QuestionCard({ question, selected, rev
             label={option.label}
             text={option.text}
             state={optionState(question, option.label, selected, reveal)}
+            dimmed={decided}
             onPress={canSelect ? press : undefined}
           />
         ))}

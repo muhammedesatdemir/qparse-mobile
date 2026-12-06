@@ -2,7 +2,7 @@ import type { Dictionary } from './en';
 
 /** Turkish UI strings. Must define exactly the keys of `en.ts` (enforced by the type and a test). */
 export const tr: Dictionary = {
-  tagline: 'Çevrimdışı PDF Sınav',
+  tagline: "PDF'lerini çevrimdışı çöz",
   back: 'Geri',
   cancel: 'Vazgeç',
   close: 'Kapat',
@@ -35,7 +35,7 @@ export const tr: Dictionary = {
   trySample: 'Örnek Testi Dene (5 Soru)',
   sampleSource: 'Örnek test',
   lastScore: 'Son: {score}',
-  inProgress: 'Devam ediyor',
+  inProgressCount: '{answered}/{total} devam ediyor',
   notAttempted: 'Çözülmedi',
   moreOptions: 'Diğer seçenekler',
   startExam: 'Sınav Modunda Başlat',
@@ -75,7 +75,7 @@ export const tr: Dictionary = {
   attemptHistory: 'Deneme geçmişi',
   noAttempts: 'Henüz deneme yok.',
   continue: 'Devam Et',
-  startNewAttempt: 'Yeni Deneme Başlat',
+  startNewAttempt: 'Yeni Deneme',
   cancelledCount: '{n} iptal',
   noAnswerCount: '{n} cevapsız',
   inProgressScore: 'Devam ediyor {answered}/{total}',
@@ -102,7 +102,7 @@ export const tr: Dictionary = {
   bannerNoAnswer: 'Cevabı bulunamayan soru sayısı: {n}. Düzenle butonuyla düzeltebilirsin.',
   dismiss: 'Kapat',
 
-  editTitle: 'Soru {n} düzenle',
+  editTitle: '{n}. Soruyu Düzenle',
   fieldQuestion: 'Soru metni',
   fieldOption: '{label} şıkkı',
   fieldCorrect: 'Doğru şık',

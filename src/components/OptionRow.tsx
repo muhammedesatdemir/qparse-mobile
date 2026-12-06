@@ -11,18 +11,20 @@ const look: Record<OptionState, { bg: string; border: string; badge: string }> =
   selected: { bg: colors.tint, border: colors.ink, badge: colors.ink },
   correct: { bg: colors.correctSoft, border: colors.correct, badge: colors.correct },
   wrong: { bg: colors.wrongSoft, border: colors.wrong, badge: colors.wrong },
-  missed: { bg: colors.card, border: colors.correct, badge: colors.correct },
+  missed: { bg: colors.correctSoft, border: colors.correct, badge: colors.correct },
 };
 
 interface OptionRowProps {
   label: string;
   text: string;
   state: OptionState;
+  /** Fades an unpicked, non-correct option once the answer is shown. */
+  dimmed?: boolean;
   /** Receives `label`; keep the reference stable so memoization holds. */
   onPress?: (label: string) => void;
 }
 
-export const OptionRow = memo(function OptionRow({ label, text, state, onPress }: OptionRowProps) {
+export const OptionRow = memo(function OptionRow({ label, text, state, dimmed, onPress }: OptionRowProps) {
   const { bg, border, badge } = look[state];
   return (
     <Pressable
@@ -30,7 +32,7 @@ export const OptionRow = memo(function OptionRow({ label, text, state, onPress }
       accessibilityState={{ selected: state === 'selected', disabled: !onPress }}
       disabled={!onPress}
       onPress={onPress ? () => onPress(label) : undefined}
-      style={[styles.row, { backgroundColor: bg, borderColor: border }, state === 'missed' && styles.dashed]}
+      style={[styles.row, { backgroundColor: bg, borderColor: border }, dimmed && state === 'idle' && styles.dimmed]}
     >
       <View style={[styles.letter, { backgroundColor: badge }]}>
         <Text style={styles.letterText}>{label}</Text>
@@ -52,7 +54,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
   },
-  dashed: { borderStyle: 'dashed' },
+  dimmed: { opacity: 0.55 },
   letter: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   letterText: { color: colors.onInk, fontWeight: '700' },
   text: { flex: 1, fontSize: font.body, color: colors.text },

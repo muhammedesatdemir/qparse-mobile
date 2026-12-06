@@ -30,7 +30,8 @@ interface DeckRow {
   deck: Deck;
   attempts: number;
   last: string | null;
-  inProgress: boolean;
+  /** Newest unfinished attempt that has at least one answer. */
+  progress: { answered: number; total: number } | null;
 }
 
 export default function Library() {
@@ -49,11 +50,12 @@ export default function Library() {
       decks.map(async (deck): Promise<DeckRow> => {
         const attempts = await listAttemptSummaries(db, deck.id);
         const last = attempts.find((attempt) => attempt.finishedAt !== null);
+        const open = attempts.find((attempt) => attempt.finishedAt === null);
         return {
           deck,
           attempts: attempts.length,
           last: last ? `${last.correct}/${last.total}` : null,
-          inProgress: attempts.some((attempt) => attempt.finishedAt === null),
+          progress: open && open.answered > 0 ? { answered: open.answered, total: open.total } : null,
         };
       }),
     );
@@ -127,9 +129,11 @@ export default function Library() {
     { label: t('deleteDeck'), icon: 'trash-outline', destructive: true, onPress: () => confirmDelete(deck) },
   ];
 
-  const status = (row: DeckRow): string => {
-    if (row.last) return `${t('lastScore', { score: row.last })} • ${plural('attempts', row.attempts)}`;
-    return row.inProgress ? t('inProgress') : t('notAttempted');
+  const statuses = (row: DeckRow): string[] => {
+    const labels: string[] = [];
+    if (row.progress) labels.push(t('inProgressCount', row.progress));
+    if (row.last) labels.push(`${t('lastScore', { score: row.last })} • ${plural('attempts', row.attempts)}`);
+    return labels.length > 0 ? labels : [t('notAttempted')];
   };
 
   return (
@@ -169,7 +173,7 @@ export default function Library() {
                   <Text style={styles.cardTitle} numberOfLines={2}>{item.deck.title}</Text>
                   <View style={styles.badges}>
                     <Badge label={plural('questions', item.deck.questionCount)} tone="ink" />
-                    <Badge label={status(item)} />
+                    {statuses(item).map((label) => <Badge key={label} label={label} />)}
                   </View>
                   <Text style={styles.source} numberOfLines={1}>{item.deck.sourceName}</Text>
                 </View>
@@ -213,6 +217,6 @@ const styles = StyleSheet.create({
   cardBody: { flex: 1, gap: space.sm },
   cardTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  source: { color: colors.faint, fontSize: font.small },
+  source: { color: colors.faint, fontSize: 12 },
   busy: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md },
 });

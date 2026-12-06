@@ -1,6 +1,6 @@
 /** English UI strings. `{name}` marks a placeholder; `tr.ts` must define exactly the same keys. */
 export const en = {
-  tagline: 'Offline PDF Quiz',
+  tagline: 'Solve exam PDFs offline',
   back: 'Back',
   cancel: 'Cancel',
   close: 'Close',
@@ -34,7 +34,7 @@ export const en = {
   trySample: 'Try sample test (5 questions)',
   sampleSource: 'Sample test',
   lastScore: 'Last: {score}',
-  inProgress: 'In progress',
+  inProgressCount: '{answered}/{total} in progress',
   notAttempted: 'Not attempted',
   moreOptions: 'More options',
   startExam: 'Start in Exam Mode',
@@ -77,7 +77,7 @@ export const en = {
   attemptHistory: 'Attempt history',
   noAttempts: 'No attempts yet.',
   continue: 'Continue',
-  startNewAttempt: 'Start New Attempt',
+  startNewAttempt: 'New Attempt',
   cancelledCount: '{n} cancelled',
   noAnswerCount: '{n} without answer',
   inProgressScore: 'In progress {answered}/{total}',
