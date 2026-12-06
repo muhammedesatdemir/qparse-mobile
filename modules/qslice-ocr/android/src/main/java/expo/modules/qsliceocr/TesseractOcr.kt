@@ -20,8 +20,8 @@ private val WHITESPACE = Regex("""\s+""")
 /** Collapses line breaks and runs of spaces, and turns the table bar into a space. */
 internal fun normalizeTessText(raw: String): String = raw.replace('|', ' ').replace(WHITESPACE, " ").trim()
 
-/** Characters a key cell can hold: digits, answer letters, the table bar and the space. */
-internal const val KEY_WHITELIST = "0123456789ABCDEabcde| "
+/** Characters a key cell can hold: digits and capital answer letters. Lowercase would read `C` as `Cc` and add noise from small print. */
+internal const val KEY_WHITELIST = "0123456789ABCDE"
 
 /**
  * Local Tesseract engine (`eng`, `tessdata_fast`). One instance serves every page of a scan, and

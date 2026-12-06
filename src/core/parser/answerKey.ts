@@ -134,6 +134,9 @@ function readCells(region: RawTextItem[], key: AnswerKey, warnings: string[]): v
 /** Tokens of one OCR item: `1 2 3`, `B|C|D` and glued `BCD` all split into their cells. */
 function cellTokens(item: RawTextItem): string[] {
   const text = item.str.trim();
+  // `Cc` / `cC`: one letter read twice in different case. Same-case pairs (`BB`) may be two real cells, so they stay.
+  const doubled = /^([A-Ea-e])([A-Ea-e])$/.exec(text);
+  if (doubled && doubled[1] !== doubled[2] && doubled[1]?.toUpperCase() === doubled[2]?.toUpperCase()) return [(doubled[1] as string).toUpperCase()];
   if (/^[A-Ea-e]{2,}$/.test(text)) return [...text];
   return text.split(CELL_SEPARATORS).filter((token) => token !== '');
 }

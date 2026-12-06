@@ -116,3 +116,18 @@ describe('row-grouped table cells (number row above letter row)', () => {
     expect(answers(items)).toBe(numbers.map((n, i) => `${n}${letters[i]}`).join(' '));
   });
 });
+
+describe('doubled letter reads', () => {
+  const rowItems = (cells: string[], y: number) => cells.map((cell, i) => textItem(cell, 60 + i * 45, y));
+
+  it('reads `Cc` as a single C in a row of letters', () => {
+    const numbers = rowItems(['1', '2', '3', '4', '5', '6', '7', '8'], 700);
+    const letters = rowItems(['D', 'Cc', 'B', 'Cc', 'D', 'B', 'E', 'A'], 680);
+    expect(answers([...numbers, ...letters])).toBe('1D 2C 3B 4C 5D 6B 7E 8A');
+  });
+
+  it('keeps a same-case pair as two cells', () => {
+    const items = [textItem('4', 100, 700), textItem('5', 140, 700), { ...textItem('BB', 100, 680), width: 50 }];
+    expect(answers(items)).toBe('4B 5B');
+  });
+});
