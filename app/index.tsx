@@ -9,12 +9,14 @@ import { Badge } from '../src/components/Badge';
 import type { BadgeTone } from '../src/components/Badge';
 import { Button, IconButton } from '../src/components/Button';
 import { ImportLoadingModal } from '../src/components/ImportLoadingModal';
+import { PageRangeModal } from '../src/components/PageRangeModal';
 import { LanguageSwitch } from '../src/components/LanguageSwitch';
 import { pressedFeel } from '../src/components/pressed';
 import { BottomBar, Screen } from '../src/components/Screen';
 import { WelcomeView } from '../src/components/WelcomeView';
 import { useI18n } from '../src/i18n/LocaleProvider';
 import { importErrorMessage, importPdf } from '../src/pdf/importPdf';
+import type { PageRange } from '../src/pdf/importPdf';
 import { usePdfExtractor } from '../src/pdf/PdfBridge';
 import { sampleExam } from '../src/sample/sampleExam';
 import {
@@ -47,6 +49,8 @@ export default function Library() {
   const [welcome, setWelcome] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number } | null>(null);
+  const [rangeRequest, setRangeRequest] = useState<{ pageCount: number; resolve: (range: PageRange | null) => void } | null>(null);
   const [menuDeck, setMenuDeck] = useState<Deck | null>(null);
 
   const refresh = useCallback(async () => {
@@ -96,12 +100,25 @@ export default function Library() {
     } finally {
       setBusy(false);
       setImporting(false);
+      setOcrProgress(null);
     }
   };
 
   const onImport = () =>
     guard(t('importFailed'), async () => {
-      const result = await importPdf(await getDatabase(), extract, () => setImporting(true));
+      const result = await importPdf(await getDatabase(), extract, {
+        onPicked: () => setImporting(true),
+        // Scanned PDF: hide the spinner while the user picks the pages to scan.
+        choosePageRange: (pageCount) =>
+          new Promise<PageRange | null>((resolve) => {
+            setImporting(false);
+            setRangeRequest({ pageCount, resolve });
+          }),
+        onOcrProgress: (current, total) => {
+          setImporting(true);
+          setOcrProgress({ current, total });
+        },
+      });
       if (!result) return;
       await markWelcomeSeen();
       await openQuiz(result.deckId, { imported: true });
@@ -212,7 +229,18 @@ export default function Library() {
         actions={menuDeck ? menuActions(menuDeck) : []}
         onClose={() => setMenuDeck(null)}
       />
-      <ImportLoadingModal visible={importing} />
+      <PageRangeModal
+        pageCount={rangeRequest?.pageCount ?? null}
+        onConfirm={(span) => {
+          rangeRequest?.resolve({ start: span.start, end: span.end });
+          setRangeRequest(null);
+        }}
+        onCancel={() => {
+          rangeRequest?.resolve(null);
+          setRangeRequest(null);
+        }}
+      />
+      <ImportLoadingModal visible={importing} progress={ocrProgress} />
       {bridge}
     </Screen>
   );

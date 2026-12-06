@@ -3,14 +3,14 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, space } from '../theme/tokens';
 
 /** Locks the screen while a PDF is read and parsed on the device. Cannot be dismissed. */
-export function ImportLoadingModal({ visible }: { visible: boolean }) {
+export function ImportLoadingModal({ visible, progress }: { visible: boolean; progress?: { current: number; total: number } | null }) {
   const { t } = useI18n();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => undefined}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <ActivityIndicator size="large" color={colors.ink} />
-          <Text style={styles.title}>{t('importingTitle')}</Text>
+          <Text style={styles.title}>{progress ? t('ocrScanning', progress) : t('importingTitle')}</Text>
           <Text style={styles.body}>{t('importingBody')}</Text>
         </View>
       </View>

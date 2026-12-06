@@ -5,8 +5,10 @@ import type { RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
 import type { DatabaseClient } from '../storage/client';
 import type { MessageKey, Translate } from '../i18n';
+import { getPageCount, isOcrAvailable, recognizePages } from '../../modules/qslice-ocr';
 import { PdfExtractionError } from './adapter';
 import { MAX_PDF_MB, assertPdfSize } from './limits';
+import { ocrPagesToRawPages } from './ocrAdapter';
 import { readFileAsBase64 } from './readFile';
 
 /** Import failure with a translatable reason. */
@@ -26,6 +28,54 @@ export interface ImportResult {
   questionCount: number;
 }
 
+export interface PageRange {
+  /** 1-based, inclusive. */
+  start: number;
+  end: number;
+}
+
+/** UI callbacks for the import flow. All optional so the function stays usable without a screen. */
+export interface ImportHooks {
+  /** Called once a file has been chosen, before the slow reading and parsing starts. */
+  onPicked?: () => void;
+  /** Scanned PDFs only: asks which pages to scan. Resolve `null` when the user cancels. */
+  choosePageRange?: (pageCount: number) => Promise<PageRange | null>;
+  /** Scanned PDFs only: progress of the on-device OCR. */
+  onOcrProgress?: (current: number, total: number) => void;
+}
+
+/** Native OCR errors carry a `code`; map the ones the user can act on. */
+function mapOcrError(error: unknown): unknown {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : '';
+  if (code === 'ERR_PDF_PASSWORD') return new PdfExtractionError('password', 'The PDF is password-protected.');
+  if (code === 'ERR_PDF_INVALID') return new PdfExtractionError('invalid', 'The PDF could not be opened.');
+  return error;
+}
+
+/** Digital PDFs go through pdf.js. A PDF without a text layer falls back to on-device OCR when available. */
+async function extractPages(
+  asset: { uri: string },
+  extract: (base64: string) => Promise<RawPage[]>,
+  hooks: ImportHooks,
+): Promise<{ pages: RawPage[]; scanned: boolean } | null> {
+  try {
+    return { pages: await extract(await readFileAsBase64(asset.uri)), scanned: false };
+  } catch (error) {
+    const scanned = error instanceof PdfExtractionError && error.code === 'no-text';
+    if (!scanned || !isOcrAvailable() || !hooks.choosePageRange) throw error;
+  }
+
+  try {
+    const range = await hooks.choosePageRange(await getPageCount(asset.uri));
+    if (!range) return null;
+    hooks.onOcrProgress?.(1, range.end - range.start + 1);
+    const results = await recognizePages(asset.uri, range.start, range.end, (p) => hooks.onOcrProgress?.(p.current, p.total));
+    return { pages: ocrPagesToRawPages(results), scanned: true };
+  } catch (error) {
+    throw mapOcrError(error);
+  }
+}
+
 /**
  * Pick a PDF -> read it -> extract text offline -> parse -> save as a deck.
  * Returns `null` if the user cancels the picker. The cached copy is always deleted.
@@ -33,8 +83,7 @@ export interface ImportResult {
 export async function importPdf(
   db: DatabaseClient,
   extract: (base64: string) => Promise<RawPage[]>,
-  /** Called once a file has been chosen, before the slow reading and parsing starts. */
-  onPicked?: () => void,
+  hooks: ImportHooks = {},
 ): Promise<ImportResult | null> {
   const picked = await DocumentPicker.getDocumentAsync({
     type: 'application/pdf',
@@ -43,14 +92,15 @@ export async function importPdf(
   });
   const asset = picked.canceled ? undefined : picked.assets[0];
   if (!asset) return null;
-  onPicked?.();
+  hooks.onPicked?.();
 
   try {
     if (asset.size !== undefined) assertPdfSize(asset.size); // cheap check before reading anything
-    const pages = await extract(await readFileAsBase64(asset.uri));
-    const exam = parseExam(pages);
+    const extracted = await extractPages(asset, extract, hooks);
+    if (!extracted) return null; // the user cancelled the page range
+    const exam = parseExam(extracted.pages);
     if (exam.questions.length === 0) {
-      throw new ImportError('errNoQuestions');
+      throw new ImportError(extracted.scanned ? 'errOcrNoQuestions' : 'errNoQuestions');
     }
     const deckId = await saveParsedExam(db, exam, asset.name);
 

@@ -8,8 +8,9 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
-android/
-ios/
+# Generated native projects (CNG): top level only, local modules keep their own android/ sources
+/android/
+/ios/
 *.orig.*
 .metro-health-check*
 .metro-cache/

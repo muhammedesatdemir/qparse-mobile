@@ -48,6 +48,16 @@ export const en = {
   importingTitle: 'Analyzing PDF...',
   importingBody: 'On-device, offline',
 
+  // Scanned PDFs (on-device OCR)
+  ocrTitle: 'Scanned PDF',
+  ocrNotice: 'This PDF looks scanned ({n} pages). Choose the page range to scan on this device, offline.',
+  ocrFrom: 'From page',
+  ocrTo: 'To page',
+  ocrAllPages: 'All pages',
+  ocrScan: 'Scan Pages',
+  ocrRangeInvalid: 'Enter page numbers from 1 to {n}.',
+  ocrScanning: 'Scanning page {current} / {total}...',
+
   // Welcome
   welcomeTitle: 'Turn your exam PDF into a quiz',
   welcomePoint1: 'Import an exam PDF from your device',
@@ -62,6 +72,7 @@ export const en = {
   errTimeout: 'Reading the PDF took too long. Try a smaller file.',
   errTooLarge: 'This PDF is larger than {mb} MB. Choose a smaller file.',
   errNoQuestions: 'No questions were detected. Check that this is a text-based, two-column exam PDF.',
+  errOcrNoQuestions: 'No questions were recognized in the scanned pages. Try another page range or a sharper scan.',
   errGeneric: 'The PDF could not be imported. Please try again or choose another file.',
 
   // Deck options

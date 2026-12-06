@@ -48,13 +48,13 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 **Not in v1:**
 
 - Cloud backend, authentication, or sync.
-- OCR fallback for scanned PDFs.
+- OCR on iOS or in Expo Go (on-device OCR ships for Android native builds only, see Phase 5A).
 - Image / table cropping and rendering.
 - Social or sharing features, bundled or downloadable exam content.
 
 **Post-MVP (planned, not built):**
 - **v1.1:** Wrong Answers Pool: cross-deck retry of missed questions, derived from existing `attempt_answers` without schema bloat.
-- **v2:** Visual Question Cropping (tables, figures, formulas) and On-Device OCR Fallback (scanned PDFs).
+- **v2:** Visual Question Cropping (tables, figures, formulas) and OCR on iOS.
 
 ## 5. SQLite Data Model (summary)
 
@@ -78,4 +78,5 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 | 2. Pure-TS Parser + Synthetic Tests | `src/core/parser`, Vitest, synthetic fixtures |
 | 3. Expo Skeleton + SQLite | Expo app shell, `expo-sqlite` schema and storage layer |
 | 4. Offline PDF Bridge + Quiz UI | Local `pdf.js` extractor, import flow, Focus/List and Practice/Exam modes, TR/EN UI (`src/i18n`), one-tap deck start, first-run welcome with a 5-question synthetic sample, 25 MB PDF limit |
+| 5A. Native Android + On-Device OCR | Local Expo module `modules/qslice-ocr` (`PdfRenderer` + bundled ML Kit Latin text recognition, fully offline). Scanned PDFs (no text layer) get a page-range picker; OCR lines are converted to `RawPage` by `src/pdf/ocrAdapter.ts` and parsed by the same pure-TS parser, hardened against OCR noise. Requires a development build (`npx expo run:android`); Expo Go keeps the "scanned PDF" notice |
 | 5. Polish & Release Prep | Quick-fix editing, error states, performance, store assets |

@@ -17,6 +17,8 @@ const COMPACT_ENTRY_START_RE = /\d{1,3}\s*-\s*[A-E]\s*-\s*\(\d+\)/;
 const NUMBER_CELL_RE = /^\d{1,3}$/;
 const LETTER_CELL_RE = /^[A-E]$/;
 const DEFAULT_TOLERANCE = 20;
+/** OCR may glue neighbouring cells into one item, separated by spaces, `|` or commas. */
+const CELL_SEPARATORS = /[\s|,;]+/;
 
 export interface AnswerKey {
   answers: Map<number, OptionLabel>;
@@ -47,9 +49,22 @@ function setAnswer(key: AnswerKey, number: number, letter: string, warnings: str
   }
 }
 
+/**
+ * Splits an OCR item that holds several key cells (`BCDEA`, `B|C|D`, `1 2 3`) into one item per
+ * cell, spread evenly over the original width. Items that are not purely numbers or purely letters stay as they are.
+ */
+function explodeCell(item: RawTextItem): RawTextItem[] {
+  const text = item.str.trim();
+  const tokens = /^[A-E]{2,}$/.test(text) ? [...text] : text.split(CELL_SEPARATORS).filter((token) => token !== '');
+  const uniform = tokens.every((t) => LETTER_CELL_RE.test(t)) || tokens.every((t) => NUMBER_CELL_RE.test(t));
+  if (tokens.length < 2 || !uniform) return [item];
+  const width = item.width / tokens.length;
+  return tokens.map((token, i) => ({ ...item, str: token, x: item.x + i * width, width }));
+}
+
 /** A numbers row directly above a letters row; match each number to the letter under it. */
 function readTable(items: RawTextItem[], key: AnswerKey, warnings: string[]): void {
-  const rows = groupRows(items);
+  const rows = groupRows(items.flatMap(explodeCell));
   for (let i = 0; i < rows.length - 1; i++) {
     const numbers = rows[i];
     const letters = rows[i + 1];

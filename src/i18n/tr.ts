@@ -49,6 +49,15 @@ export const tr: Dictionary = {
   importingTitle: 'PDF analiz ediliyor...',
   importingBody: 'Cihaz içinde, çevrimdışı',
 
+  ocrTitle: 'Taranmış PDF',
+  ocrNotice: 'Bu PDF taranmış görünüyor ({n} sayfa). Cihaz içinde çevrimdışı taranacak sayfa aralığını seçin.',
+  ocrFrom: 'Başlangıç',
+  ocrTo: 'Bitiş',
+  ocrAllPages: 'Tüm sayfalar',
+  ocrScan: 'Sayfaları Tara',
+  ocrRangeInvalid: 'Sayfa numaraları 1 ile {n} arasında olmalı.',
+  ocrScanning: 'Sayfa {current} / {total} taranıyor...',
+
   welcomeTitle: 'Sınav PDF\'ini teste dönüştür',
   welcomePoint1: 'Cihazındaki sınav PDF\'ini içe aktar',
   welcomePoint2: 'Şıkkı seç, cevabı ve çözümü anında gör. Spoiler yok',
@@ -61,6 +70,7 @@ export const tr: Dictionary = {
   errTimeout: 'PDF\'i okumak çok uzun sürdü. Daha küçük bir dosya dene.',
   errTooLarge: 'Bu PDF {mb} MB\'tan büyük. Daha küçük bir dosya seç.',
   errNoQuestions: 'Hiç soru bulunamadı. Metin tabanlı, iki sütunlu bir sınav PDF\'i olduğundan emin ol.',
+  errOcrNoQuestions: 'Taranan sayfalarda soru tanınamadı. Başka bir sayfa aralığı veya daha net bir tarama dene.',
   errGeneric: 'PDF içe aktarılamadı. Lütfen tekrar dene veya başka bir dosya seç.',
 
   modeTitle: 'Mod',

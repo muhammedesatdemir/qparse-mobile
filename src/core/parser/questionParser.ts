@@ -1,9 +1,16 @@
 import type { OptionLabel, ParsedOption, ParsedQuestion } from './types';
 
-/** `12.`, `12)` or `12 )` followed by whitespace or end of line. "1.5 liters" and "1923." never match. */
-const QUESTION_RE = /^(\d{1,3})\s*[.)](?:\s+(.*))?$/;
+/*
+ * OCR noise: a stray `|`, bullet or similar mark may precede a marker (`|A)`, `• 1.`). Only these
+ * characters are tolerated, so real text is never eaten.
+ */
+/**
+ * `12.`, `12)` or `12 )` followed by whitespace or end of line; OCR often reads the dot as a comma (`12,`).
+ * "1.5 liters" and "1923." never match. The caller still requires the next expected number and a following `A)`.
+ */
+const QUESTION_RE = /^[|•·*~_]?\s*(\d{1,3})\s*[.),](?:\s+(.*))?$/;
 /** `A)` or `A )` to `E)`; the option text may be empty (it then continues on the next lines). */
-const OPTION_RE = /^([A-E])\s*\)\s*(.*)$/;
+const OPTION_RE = /^[|•·*~_]?\s*([A-E])\s*\)\s*(.*)$/;
 /** Start of an inline solution block. */
 const SOLUTION_RE = /^çözüm\s*:\s*(.*)$/i;
 /** Inline answer line, e.g. "Doğru cevap C şıkkıdır." */
