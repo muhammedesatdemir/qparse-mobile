@@ -2,7 +2,7 @@ import { PDFJS_MAIN_SCRIPT, PDFJS_WORKER_SCRIPT } from './generated/pdfjsSources
 
 /**
  * Page-side glue (plain ES2017, runs inside the WebView).
- * RN -> page: `qslice.chunk(index, total, base64)`; page -> RN: JSON via `ReactNativeWebView.postMessage`:
+ * RN -> page: `qslice.chunk(index, total, expectedBytes, base64)`; page -> RN: JSON via `ReactNativeWebView.postMessage`:
  * `ready`, `page`, `done`, `error`.
  */
 export const BRIDGE_SCRIPT = `
@@ -31,12 +31,16 @@ export const BRIDGE_SCRIPT = `
     return bytes;
   }
 
-  async function extract(chunks) {
+  async function extract(chunks, expectedBytes) {
     var pdfjs = globalThis.__pdfjsLib;
     if (!pdfjs || !globalThis.pdfjsWorker) throw new Error('pdf.js did not load.');
 
+    var data = join(chunks);
+    if (data.length !== expectedBytes) {
+      throw new Error('PDF transfer was incomplete (' + data.length + ' of ' + expectedBytes + ' bytes).');
+    }
     var task = pdfjs.getDocument({
-      data: join(chunks),
+      data: data,
       isEvalSupported: false,
       disableFontFace: true,
       useSystemFonts: false,
@@ -74,14 +78,14 @@ export const BRIDGE_SCRIPT = `
   }
 
   window.qslice = {
-    chunk: function (index, total, base64) {
+    chunk: function (index, total, expectedBytes, base64) {
       try {
         var binary = atob(base64);
         var bytes = new Uint8Array(binary.length);
         for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
         parts[index] = bytes;
         received++;
-        if (received === total) extract(parts).catch(fail);
+        if (received === total) extract(parts, expectedBytes).catch(fail);
       } catch (error) {
         fail(error);
       }

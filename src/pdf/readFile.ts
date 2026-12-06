@@ -1,3 +1,5 @@
+import { base64ByteLength } from './base64';
+
 /**
  * Reads a local file (`file://` or `content://`) as base64 through React Native's networking
  * stack. Unlike `expo-file-system`'s `File` API, this does not depend on Expo's per-path
@@ -16,7 +18,13 @@ export async function readFileAsBase64(uri: string): Promise<string> {
         reject(new Error('The selected file could not be read.'));
         return;
       }
-      resolve(result.slice(result.indexOf(',') + 1)); // strip "data:...;base64,"
+      const base64 = result.slice(result.indexOf(',') + 1); // strip "data:...;base64,"
+      // A truncated read would otherwise reach pdf.js as a damaged file and fail in confusing ways.
+      if (base64ByteLength(base64) !== blob.size) {
+        reject(new Error(`The selected file was read incompletely (${base64ByteLength(base64)} of ${blob.size} bytes).`));
+        return;
+      }
+      resolve(base64);
     };
     reader.readAsDataURL(blob);
   });

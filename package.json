@@ -8,7 +8,8 @@
     "ios": "expo start --ios",
     "postinstall": "node scripts/build-pdf-bridge.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "inspect:pdf": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/inspect-pdf.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

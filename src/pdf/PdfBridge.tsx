@@ -5,6 +5,7 @@ import type { WebViewMessageEvent } from 'react-native-webview';
 import type { RawPage } from '../core/parser/types';
 import { PdfExtractionError, toRawPages } from './adapter';
 import type { PdfErrorCode, PdfJsPage } from './adapter';
+import { base64ByteLength } from './base64';
 import { buildBridgeHtml } from './bridgeHtml';
 
 /** Base64 characters per injected chunk; a multiple of 4 so every chunk decodes on its own. */
@@ -83,9 +84,10 @@ export function usePdfExtractor(): {
     const current = job.current;
     if (!view || !current) return;
     const total = Math.ceil(current.base64.length / CHUNK_CHARS);
+    const bytes = base64ByteLength(current.base64);
     for (let i = 0; i < total; i++) {
       const chunk = current.base64.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS);
-      view.injectJavaScript(`window.qslice.chunk(${i},${total},"${chunk}");true;`);
+      view.injectJavaScript(`window.qslice.chunk(${i},${total},${bytes},"${chunk}");true;`);
     }
   }, []);
 
