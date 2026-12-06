@@ -64,6 +64,6 @@ const styles = StyleSheet.create({
   title: { fontSize: font.heading, fontWeight: '700', color: colors.text },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: { width: layout.minTouch, height: layout.minTouch, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  current: { borderWidth: 3 },
+  current: { borderWidth: 3, borderColor: colors.accent },
   cellText: { fontWeight: '700', fontSize: font.body },
 });

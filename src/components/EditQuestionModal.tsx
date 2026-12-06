@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { OptionLabel, ParsedOption } from '../core/parser/types';
 import { getDatabase, updateQuestion } from '../storage';
 import type { StoredQuestion } from '../storage';
 import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, layout, radius, space } from '../theme/tokens';
+import { useDialog } from './AppDialog';
 import { Button, IconButton } from './Button';
 
 interface EditQuestionModalProps {
@@ -27,6 +28,7 @@ export function EditQuestionModal({ question, onClose, onSaved }: EditQuestionMo
 function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; onClose: () => void; onSaved: () => void }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const dialog = useDialog();
   const [text, setText] = useState(question.text);
   const [options, setOptions] = useState<ParsedOption[]>(question.options);
   const [correct, setCorrect] = useState<OptionLabel | null>(question.correctOption);
@@ -50,7 +52,7 @@ function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; on
       onSaved();
       onClose();
     } catch (error) {
-      Alert.alert(t('couldNotSaveQuestion'), error instanceof Error ? error.message : t('unknownError'));
+      dialog.error(t('couldNotSaveQuestion'), error instanceof Error ? error.message : t('unknownError'));
     } finally {
       setSaving(false);
     }

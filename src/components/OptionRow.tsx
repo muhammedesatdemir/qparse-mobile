@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { pressedFeel } from './pressed';
 import { colors, font, layout, radius, space } from '../theme/tokens';
 
 /** `missed` marks the correct option the user did not pick (or that was left unanswered). */
@@ -8,7 +9,7 @@ export type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'missed';
 
 const look: Record<OptionState, { bg: string; border: string; badge: string }> = {
   idle: { bg: colors.card, border: colors.border, badge: colors.muted },
-  selected: { bg: colors.tint, border: colors.ink, badge: colors.ink },
+  selected: { bg: colors.accentSoft, border: colors.accent, badge: colors.accent },
   correct: { bg: colors.correctSoft, border: colors.correct, badge: colors.correct },
   wrong: { bg: colors.wrongSoft, border: colors.wrong, badge: colors.wrong },
   missed: { bg: colors.correctSoft, border: colors.correct, badge: colors.correct },
@@ -32,7 +33,7 @@ export const OptionRow = memo(function OptionRow({ label, text, state, dimmed, o
       accessibilityState={{ selected: state === 'selected', disabled: !onPress }}
       disabled={!onPress}
       onPress={onPress ? () => onPress(label) : undefined}
-      style={[styles.row, { backgroundColor: bg, borderColor: border }, dimmed && state === 'idle' && styles.dimmed]}
+      style={({ pressed }) => [styles.row, { backgroundColor: bg, borderColor: border }, dimmed && state === 'idle' && styles.dimmed, pressed && onPress && pressedFeel]}
     >
       <View style={[styles.letter, { backgroundColor: badge }]}>
         <Text style={styles.letterText}>{label}</Text>

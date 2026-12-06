@@ -6,6 +6,7 @@ export const tr: Dictionary = {
   back: 'Geri',
   cancel: 'Vazgeç',
   close: 'Kapat',
+  ok: 'Tamam',
   save: 'Kaydet',
   finish: 'Bitir',
   previous: 'Önceki',
@@ -27,7 +28,6 @@ export const tr: Dictionary = {
   attemptsOther: '{n} deneme',
 
   importPdf: 'PDF İçe Aktar',
-  readingPdf: 'PDF bu cihazda okunuyor...',
   importFailed: 'İçe aktarma başarısız',
   databaseError: 'Veritabanı hatası',
   emptyTitle: 'Henüz deste yok',
@@ -45,6 +45,9 @@ export const tr: Dictionary = {
   deleteDeckTitle: 'Deste silinsin mi?',
   deleteDeckBody: '"{title}" ve tüm denemeleri silinecek.',
   deleteFailed: 'Silinemedi',
+
+  importingTitle: 'PDF analiz ediliyor...',
+  importingBody: 'Cihaz içinde, çevrimdışı',
 
   welcomeTitle: 'Sınav PDF\'ini teste dönüştür',
   welcomePoint1: 'Cihazındaki sınav PDF\'ini içe aktar',

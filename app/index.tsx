@@ -1,12 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useDialog } from '../src/components/AppDialog';
 import { ActionSheet } from '../src/components/ActionSheet';
 import type { SheetAction } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
+import type { BadgeTone } from '../src/components/Badge';
 import { Button, IconButton } from '../src/components/Button';
+import { ImportLoadingModal } from '../src/components/ImportLoadingModal';
 import { LanguageSwitch } from '../src/components/LanguageSwitch';
+import { pressedFeel } from '../src/components/pressed';
 import { BottomBar, Screen } from '../src/components/Screen';
 import { WelcomeView } from '../src/components/WelcomeView';
 import { useI18n } from '../src/i18n/LocaleProvider';
@@ -29,7 +33,7 @@ import { colors, font, radius, shadow, space } from '../src/theme/tokens';
 interface DeckRow {
   deck: Deck;
   attempts: number;
-  last: string | null;
+  last: { correct: number; total: number } | null;
   /** Newest unfinished attempt that has at least one answer. */
   progress: { answered: number; total: number } | null;
 }
@@ -38,9 +42,11 @@ export default function Library() {
   const router = useRouter();
   const { t, locale, plural } = useI18n();
   const { extract, bridge } = usePdfExtractor();
+  const dialog = useDialog();
   const [rows, setRows] = useState<DeckRow[] | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [menuDeck, setMenuDeck] = useState<Deck | null>(null);
 
   const refresh = useCallback(async () => {
@@ -54,7 +60,7 @@ export default function Library() {
         return {
           deck,
           attempts: attempts.length,
-          last: last ? `${last.correct}/${last.total}` : null,
+          last: last ? { correct: last.correct, total: last.total } : null,
           progress: open && open.answered > 0 ? { answered: open.answered, total: open.total } : null,
         };
       }),
@@ -66,8 +72,8 @@ export default function Library() {
 
   useFocusEffect(
     useCallback(() => {
-      refresh().catch((error: unknown) => Alert.alert(t('databaseError'), importErrorMessage(error, t)));
-    }, [refresh, t]),
+      refresh().catch((error: unknown) => dialog.error(t('databaseError'), importErrorMessage(error, t)));
+    }, [refresh, t, dialog]),
   );
 
   const markWelcomeSeen = async () => {
@@ -86,15 +92,16 @@ export default function Library() {
     try {
       await action();
     } catch (error) {
-      Alert.alert(title, importErrorMessage(error, t));
+      dialog.error(title, importErrorMessage(error, t));
     } finally {
       setBusy(false);
+      setImporting(false);
     }
   };
 
   const onImport = () =>
     guard(t('importFailed'), async () => {
-      const result = await importPdf(await getDatabase(), extract);
+      const result = await importPdf(await getDatabase(), extract, () => setImporting(true));
       if (!result) return;
       await markWelcomeSeen();
       await openQuiz(result.deckId, { imported: true });
@@ -108,32 +115,40 @@ export default function Library() {
     });
 
   const confirmDelete = (deck: Deck) =>
-    Alert.alert(t('deleteDeckTitle'), t('deleteDeckBody', { title: deck.title }), [
-      { text: t('cancel'), style: 'cancel' },
-      {
-        text: t('deleteDeck'),
-        style: 'destructive',
-        onPress: () => {
-          (async () => {
-            await deleteDeck(await getDatabase(), deck.id);
-            await refresh();
-          })().catch((error: unknown) => Alert.alert(t('deleteFailed'), importErrorMessage(error, t)));
+    dialog.show({
+      kind: 'destructive',
+      title: t('deleteDeckTitle'),
+      message: t('deleteDeckBody', { title: deck.title }),
+      actions: [
+        { label: t('cancel'), tone: 'secondary' },
+        {
+          label: t('deleteDeck'),
+          tone: 'danger',
+          onPress: () => {
+            (async () => {
+              await deleteDeck(await getDatabase(), deck.id);
+              await refresh();
+            })().catch((error: unknown) => dialog.error(t('deleteFailed'), importErrorMessage(error, t)));
+          },
         },
-      },
-    ]);
+      ],
+    });
 
   const menuActions = (deck: Deck): SheetAction[] => [
-    { label: t('startExam'), icon: 'timer-outline', onPress: () => void openQuiz(deck.id, { exam: true }).catch((e: unknown) => Alert.alert(t('unknownError'), importErrorMessage(e, t))) },
+    { label: t('startExam'), icon: 'timer-outline', onPress: () => void openQuiz(deck.id, { exam: true }).catch((e: unknown) => dialog.error(t('unknownError'), importErrorMessage(e, t))) },
     { label: t('historyOptions'), icon: 'time-outline', onPress: () => router.push(`/deck/${deck.id}`) },
     { label: t('editQuestions'), icon: 'create-outline', onPress: () => router.push(`/deck/questions/${deck.id}`) },
     { label: t('deleteDeck'), icon: 'trash-outline', destructive: true, onPress: () => confirmDelete(deck) },
   ];
 
-  const statuses = (row: DeckRow): string[] => {
-    const labels: string[] = [];
-    if (row.progress) labels.push(t('inProgressCount', row.progress));
-    if (row.last) labels.push(`${t('lastScore', { score: row.last })} • ${plural('attempts', row.attempts)}`);
-    return labels.length > 0 ? labels : [t('notAttempted')];
+  const statuses = (row: DeckRow): { label: string; tone: BadgeTone }[] => {
+    const badges: { label: string; tone: BadgeTone }[] = [];
+    if (row.progress) badges.push({ label: t('inProgressCount', row.progress), tone: 'accent' });
+    if (row.last) {
+      const label = `${t('lastScore', { score: `${row.last.correct}/${row.last.total}` })} • ${plural('attempts', row.attempts)}`;
+      badges.push({ label, tone: row.last.total > 0 && row.last.correct / row.last.total >= 0.5 ? 'good' : 'warn' });
+    }
+    return badges.length > 0 ? badges : [{ label: t('notAttempted'), tone: 'neutral' }];
   };
 
   return (
@@ -166,15 +181,20 @@ export default function Library() {
             renderItem={({ item }) => (
               <Pressable
                 accessibilityRole="button"
-                style={styles.card}
-                onPress={() => void openQuiz(item.deck.id).catch((e: unknown) => Alert.alert(t('unknownError'), importErrorMessage(e, t)))}
+                style={({ pressed }) => [styles.card, pressed && pressedFeel]}
+                onPress={() => void openQuiz(item.deck.id).catch((e: unknown) => dialog.error(t('unknownError'), importErrorMessage(e, t)))}
               >
                 <View style={styles.cardBody}>
                   <Text style={styles.cardTitle} numberOfLines={2}>{item.deck.title}</Text>
                   <View style={styles.badges}>
-                    <Badge label={plural('questions', item.deck.questionCount)} tone="ink" />
-                    {statuses(item).map((label) => <Badge key={label} label={label} />)}
+                    <Badge label={plural('questions', item.deck.questionCount)} />
+                    {statuses(item).map((badge) => <Badge key={badge.label} label={badge.label} tone={badge.tone} />)}
                   </View>
+                  {item.progress ? (
+                    <View style={styles.progressTrack}>
+                      <View style={[styles.progressFill, { width: `${Math.round((item.progress.answered / Math.max(item.progress.total, 1)) * 100)}%` }]} />
+                    </View>
+                  ) : null}
                   <Text style={styles.source} numberOfLines={1}>{item.deck.sourceName}</Text>
                 </View>
                 <IconButton name="ellipsis-horizontal" label={t('moreOptions')} onPress={() => setMenuDeck(item.deck)} />
@@ -182,14 +202,7 @@ export default function Library() {
             )}
           />
           <BottomBar>
-            {busy ? (
-              <View style={styles.busy}>
-                <ActivityIndicator color={colors.ink} />
-                <Text style={styles.source}>{t('readingPdf')}</Text>
-              </View>
-            ) : (
-              <Button title={t('importPdf')} icon="add-circle-outline" onPress={() => void onImport()} flex />
-            )}
+            <Button title={t('importPdf')} icon="add-circle-outline" onPress={() => void onImport()} disabled={busy} flex />
           </BottomBar>
         </>
       )}
@@ -199,6 +212,7 @@ export default function Library() {
         actions={menuDeck ? menuActions(menuDeck) : []}
         onClose={() => setMenuDeck(null)}
       />
+      <ImportLoadingModal visible={importing} />
       {bridge}
     </Screen>
   );
@@ -218,5 +232,6 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   source: { color: colors.faint, fontSize: 12 },
-  busy: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.tint, overflow: 'hidden' },
+  progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
 });

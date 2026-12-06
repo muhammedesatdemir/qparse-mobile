@@ -1,6 +1,9 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useDialog } from '../../src/components/AppDialog';
+import { pressedFeel } from '../../src/components/pressed';
 import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { BottomBar, Screen } from '../../src/components/Screen';
@@ -16,6 +19,7 @@ export default function DeckSummary() {
   const deckId = Number(id);
   const router = useRouter();
   const { t, locale, plural } = useI18n();
+  const dialog = useDialog();
   const [data, setData] = useState<{ deck: Deck; questions: StoredQuestion[]; attempts: AttemptWithScore[] } | null>(null);
   const [style, setStyle] = useState<AttemptStyle>('practice');
   const [view, setView] = useState<AttemptMode>('focus');
@@ -27,8 +31,8 @@ export default function DeckSummary() {
         const loaded = await getDeckWithQuestions(db, deckId);
         if (!loaded) return router.back();
         setData({ ...loaded, attempts: await listAttemptSummaries(db, deckId) });
-      })().catch((error: unknown) => Alert.alert(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
-    }, [deckId, router, t]),
+      })().catch((error: unknown) => dialog.error(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
+    }, [deckId, router, t, dialog]),
   );
 
   if (!data) return <Screen><TopBar title="" onBack={() => router.back()} /></Screen>;
@@ -70,7 +74,7 @@ export default function DeckSummary() {
         <Text style={styles.section}>{t('attemptHistory')}</Text>
         {attempts.length === 0 ? <Text style={styles.muted}>{t('noAttempts')}</Text> : null}
         {attempts.map((attempt) => (
-          <Pressable key={attempt.id} style={styles.attempt} onPress={() => router.push(`/quiz/${attempt.id}`)}>
+          <Pressable key={attempt.id} style={({ pressed }) => [styles.attempt, pressed && pressedFeel]} onPress={() => router.push(`/quiz/${attempt.id}`)}>
             <View style={styles.attemptText}>
               <Text style={styles.attemptDate}>{formatDate(attempt.startedAt, locale)}</Text>
               <Text style={styles.muted}>{attempt.style === 'exam' ? t('examTitle') : t('practiceTitle')} • {attempt.mode === 'list' ? t('listTitle') : t('focusTitle')}</Text>
@@ -89,7 +93,8 @@ export default function DeckSummary() {
 
 function Choice({ title, body, selected, onPress }: { title: string; body: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceOn]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.choice, selected && styles.choiceOn, pressed && pressedFeel]}>
+      {selected ? <Ionicons name="checkmark-circle" size={20} color={colors.accent} style={styles.check} /> : null}
       <Text style={[styles.choiceTitle, selected && styles.choiceTitleOn]}>{title}</Text>
       <Text style={styles.muted}>{body}</Text>
     </Pressable>
@@ -102,9 +107,10 @@ const styles = StyleSheet.create({
   section: { fontSize: font.small, fontWeight: '700', color: colors.muted, letterSpacing: 0.3, marginTop: space.sm },
   row: { flexDirection: 'row', gap: space.md },
   choice: { flex: 1, minHeight: layout.minTouch, gap: space.xs, padding: space.md, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card },
-  choiceOn: { borderColor: colors.ink, backgroundColor: colors.tint },
+  choiceOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  check: { position: 'absolute', top: space.sm, right: space.sm },
   choiceTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  choiceTitleOn: { color: colors.ink },
+  choiceTitleOn: { color: colors.accent },
   muted: { color: colors.muted, fontSize: font.small },
   attempt: { minHeight: layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: colors.card, ...shadow },
   attemptText: { flex: 1 },

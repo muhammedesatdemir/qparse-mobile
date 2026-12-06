@@ -1,8 +1,9 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../../../src/i18n/LocaleProvider';
+import { useDialog } from '../../../src/components/AppDialog';
 import { EditQuestionModal } from '../../../src/components/EditQuestionModal';
 import { QuestionCard } from '../../../src/components/QuestionCard';
 import { Screen } from '../../../src/components/Screen';
@@ -17,6 +18,7 @@ export default function ReviewQuestions() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const dialog = useDialog();
   const [data, setData] = useState<{ deck: Deck; questions: StoredQuestion[] } | null>(null);
   const [editing, setEditing] = useState<StoredQuestion | null>(null);
 
@@ -26,8 +28,8 @@ export default function ReviewQuestions() {
 
   useFocusEffect(
     useCallback(() => {
-      load().catch((error: unknown) => Alert.alert(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
-    }, [load, t]),
+      load().catch((error: unknown) => dialog.error(t('loadFailed'), error instanceof Error ? error.message : t('unknownError')));
+    }, [load, t, dialog]),
   );
 
   return (

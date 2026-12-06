@@ -11,6 +11,10 @@ export const colors = {
   text: '#18181B',
   muted: '#57534E',
   faint: '#78716C',
+  /** Fountain-pen navy: the one signature accent (selection, progress, current position). */
+  accent: '#2B4C7E',
+  accentSoft: '#EEF3F9',
+  accentBorder: '#C7D6EA',
   // Semantic colors are reserved for feedback; they never double as brand accents.
   correct: '#15803D',
   correctSoft: '#DCFCE7',

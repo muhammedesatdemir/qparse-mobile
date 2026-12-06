@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet } from '../../src/components/ActionSheet';
+import { useDialog } from '../../src/components/AppDialog';
 import { AttemptSummaryCard } from '../../src/components/AttemptSummaryCard';
 import { Banner } from '../../src/components/Banner';
 import { Button, IconButton } from '../../src/components/Button';
@@ -28,6 +29,7 @@ export default function QuizScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
+  const dialog = useDialog();
   const { data, error, reload, answer, finish } = useQuiz(Number(attemptId));
   const [view, setView] = useState<AttemptMode | null>(null);
   const [phaseOverride, setPhaseOverride] = useState<Phase | null>(null);
@@ -38,8 +40,8 @@ export default function QuizScreen() {
   const [editing, setEditing] = useState<StoredQuestion | null>(null);
 
   const report = useCallback(
-    (title: string) => (e: unknown) => Alert.alert(title, e instanceof Error ? e.message : t('unknownError')),
-    [t],
+    (title: string) => (e: unknown) => dialog.error(title, e instanceof Error ? e.message : t('unknownError')),
+    [t, dialog],
   );
 
   // Stable for every card: the style is fixed for an attempt, so a ref avoids re-creating this per answer.
@@ -87,10 +89,15 @@ export default function QuizScreen() {
   };
   const confirmFinish = () => {
     const blank = summary.total - summary.answered;
-    Alert.alert(t('finishTitle'), blank > 0 ? t('finishBlank', { n: blank }) : t('finishSeeResults'), [
-      { text: t('keepGoing'), style: 'cancel' },
-      { text: t('finish'), onPress: () => finish().then(() => setPhaseOverride('summary')).catch(report(t('couldNotFinish'))) },
-    ]);
+    dialog.show({
+      kind: blank > 0 ? 'warning' : 'info',
+      title: t('finishTitle'),
+      message: blank > 0 ? t('finishBlank', { n: blank }) : t('finishSeeResults'),
+      actions: [
+        { label: t('keepGoing'), tone: 'secondary' },
+        { label: t('finish'), tone: 'primary', onPress: () => void finish().then(() => setPhaseOverride('summary')).catch(report(t('couldNotFinish'))) },
+      ],
+    });
   };
 
   const modal = <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} />;
@@ -195,7 +202,7 @@ const styles = StyleSheet.create({
   counterText: { fontSize: font.body, fontWeight: '700', color: colors.ink },
   answeredText: { fontSize: font.body, fontWeight: '700', color: colors.ink, paddingHorizontal: space.sm },
   track: { height: 3, backgroundColor: colors.border },
-  fill: { height: 3, backgroundColor: colors.ink },
+  fill: { height: 3, backgroundColor: colors.accent },
   content: { padding: space.lg, gap: space.lg },
   list: { padding: space.lg, gap: space.lg },
   stack: { flex: 1, gap: space.sm },

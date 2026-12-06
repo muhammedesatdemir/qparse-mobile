@@ -4,6 +4,7 @@ export const en = {
   back: 'Back',
   cancel: 'Cancel',
   close: 'Close',
+  ok: 'OK',
   save: 'Save',
   finish: 'Finish',
   previous: 'Previous',
@@ -26,7 +27,6 @@ export const en = {
 
   // Home
   importPdf: 'Import PDF',
-  readingPdf: 'Reading PDF on this device...',
   importFailed: 'Import failed',
   databaseError: 'Database error',
   emptyTitle: 'No decks yet',
@@ -44,6 +44,9 @@ export const en = {
   deleteDeckTitle: 'Delete deck?',
   deleteDeckBody: '"{title}" and all its attempts will be removed.',
   deleteFailed: 'Delete failed',
+
+  importingTitle: 'Analyzing PDF...',
+  importingBody: 'On-device, offline',
 
   // Welcome
   welcomeTitle: 'Turn your exam PDF into a quiz',

@@ -33,6 +33,8 @@ export interface ImportResult {
 export async function importPdf(
   db: DatabaseClient,
   extract: (base64: string) => Promise<RawPage[]>,
+  /** Called once a file has been chosen, before the slow reading and parsing starts. */
+  onPicked?: () => void,
 ): Promise<ImportResult | null> {
   const picked = await DocumentPicker.getDocumentAsync({
     type: 'application/pdf',
@@ -41,6 +43,7 @@ export async function importPdf(
   });
   const asset = picked.canceled ? undefined : picked.assets[0];
   if (!asset) return null;
+  onPicked?.();
 
   try {
     if (asset.size !== undefined) assertPdfSize(asset.size); // cheap check before reading anything
