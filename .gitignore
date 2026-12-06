@@ -51,7 +51,8 @@ Desktop.ini
 .idea/
 *.swp
 *.swo
-
+credentials/
+*.keystore
 # --- Security shield: secrets & signing material ---
 .env
 .env.*
