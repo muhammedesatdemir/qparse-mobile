@@ -1,18 +1,9 @@
+import { PARSER_CONFIG } from './config';
+import { CANCELLED_STEM_RE, OPTION_RE, QUESTION_RE, startsRealQuestion } from './markers';
 import { finalizeOptions } from './options';
 import { formatStem } from './premises';
 import type { OptionLabel, ParsedOption, ParsedQuestion } from './types';
 
-/*
- * OCR noise: a stray `|`, bullet or similar mark may precede a marker (`|A)`, `• 1.`). Only these
- * characters are tolerated, so real text is never eaten.
- */
-/**
- * `12.`, `12)` or `12 )` followed by whitespace or end of line; OCR often reads the dot as a comma (`12,`).
- * "1.5 liters" and "1923." never match. The caller still requires the next expected number and a following `A)`.
- */
-const QUESTION_RE = /^[|•·*~_]?\s*(\d{1,3})\s*[.),](?:\s+(.*))?$/;
-/** `A)` or `A )` to `E)`; the option text may be empty (it then continues on the next lines). */
-const OPTION_RE = /^[|•·*~_]?\s*([A-E])\s*\)\s*(.*)$/;
 /** Start of an inline solution block. */
 const SOLUTION_RE = /^çözüm\s*:\s*(.*)$/i;
 /** Inline answer line, e.g. "Doğru cevap C şıkkıdır." */
@@ -38,6 +29,8 @@ export interface QuestionParseResult {
   questions: ParsedQuestion[];
   /** Lines before question 1 (e.g. the exam title). */
   preamble: string[];
+  /** Skipped or unreadable question numbers. */
+  warnings: string[];
 }
 
 const append = (base: string, line: string): string => (base ? `${base} ${line}` : line);
@@ -57,19 +50,16 @@ function cleanSolution(text: string): string | null {
 }
 
 /**
- * Decides whether a line that looks like question `number` really starts it.
- * Looks ahead: the next thing a real question shows is option `A)`. A fake marker
- * inside an option's or solution's wrapped text is followed by `D)`, `E)`, or by the real marker.
+ * The next question number is normally required. If it never shows up (unreadable question), a slightly higher
+ * number that clearly starts a question resynchronizes the parser instead of losing everything after it.
  */
-function startsRealQuestion(lines: string[], index: number, number: number): boolean {
-  for (let j = index + 1; j < lines.length; j++) {
-    const line = lines[j] ?? '';
-    const option = OPTION_RE.exec(line);
-    if (option) return option[1] === 'A';
-    const question = QUESTION_RE.exec(line);
-    if (question && Number(question[1]) === number) return false;
-  }
-  return false;
+function acceptsNumber(lines: string[], index: number, number: number, expected: number): boolean {
+  if (number === expected) return startsRealQuestion(lines, index, number);
+  if (expected === 1 || number < expected || number > expected + PARSER_CONFIG.maxNumberGap) return false;
+  if (!startsRealQuestion(lines, index, number, true)) return false;
+  return !lines.some(
+    (line, j) => j > index && Number(QUESTION_RE.exec(line)?.[1]) === expected && startsRealQuestion(lines, j, expected),
+  );
 }
 
 export function parseQuestions(lines: string[]): QuestionParseResult {
@@ -77,6 +67,8 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
   const drafts: Draft[] = [];
   let state: State = 'seekQuestion';
   let current: Draft | undefined;
+  const skipped: string[] = [];
+  let expected = 1;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
@@ -84,13 +76,24 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
 
     // 1. Question start: must be the next number AND look like a real start.
     // While a stem has no options yet, any numbered line is stem text.
-    const expected = drafts.length + 1;
     const q = QUESTION_RE.exec(line);
-    if (q && Number(q[1]) === expected && state !== 'inStem' && startsRealQuestion(lines, i, expected)) {
-      current = { number: expected, stem: q[2] ?? '', options: [], explanation: '', answer: null };
-      drafts.push(current);
-      state = 'inStem';
-      continue;
+    const number = Number(q?.[1] ?? 0);
+    if (q && state !== 'inStem') {
+      if (number === expected && CANCELLED_STEM_RE.test(q[2] ?? '')) {
+        skipped.push(`Question ${number} is cancelled and has no options.`);
+        expected++;
+        current = undefined;
+        state = 'closed';
+        continue;
+      }
+      if (acceptsNumber(lines, i, number, expected)) {
+        for (let n = expected; n < number; n++) skipped.push(`Question ${n} could not be read.`);
+        current = { number, stem: q[2] ?? '', options: [], explanation: '', answer: null };
+        drafts.push(current);
+        expected = number + 1;
+        state = 'inStem';
+        continue;
+      }
     }
 
     // 2. Inline answer and solution blocks belong to the current question.
@@ -121,7 +124,7 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
 
     // 4. Anything else continues the current block.
     if (!current) {
-      preamble.push(line);
+      if (state === 'seekQuestion') preamble.push(line);
     } else if (state === 'inOption') {
       const last = current.options[current.options.length - 1];
       if (last) last.text = append(last.text, line);
@@ -152,5 +155,5 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
     };
   });
 
-  return { questions, preamble };
+  return { questions, preamble, warnings: skipped };
 }

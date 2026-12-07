@@ -21,13 +21,17 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
 
 1. **`filters.ts` - rotation.** Drop items whose `transform` shows rotation or skew above
    `maxTiltDegrees` (diagonal watermarks).
+1b. **`layout.ts` / `furniture.ts` - layout IR and running text.** Items become `LayoutBlock`s in coordinate
+   order (stream order is ignored). Text repeated at the same height in the top or bottom 12% of two or more
+   pages is removed; question/option starts, key cells and key headings are protected. The fixed bands below
+   remain as a narrow fallback.
 2. **`filters.ts` - margins.** Header band is the top 5% of the page height, footer band the
    bottom 4% (baseline based). Real pages start body text near 94% of the height, so keep the
    header band thin. Footer-band text matching `footerKeepPattern` (compact answer key lines
    with `(100001)`-style ids) survives; copyright or page-number lines do not.
 3. **`columns.ts` - XY-Cut.** Project item X-extents, find the widest empty strip near the
    page middle. Gutter found: full-width items above, left column, right column, remaining
-   full-width items. No gutter: single group (silent fallback).
+   full-width items. A strip crossed by very few items still counts when both sides are well filled. No gutter: single group (silent fallback).
 4. **`lines.ts` - lines.** Group by baseline within a tolerance, sort by X, add a space only
    at real gaps, NFC-normalize (Turkish letters).
 5. **`answerKey.ts` - compact key split.** Body lines from the first compact key line
@@ -41,6 +45,9 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
      already has options (or a solution), and lookahead shows option `A)` comes next before any
      same-number marker. This rejects "1923.", "2. aşama" and numbered wrap lines.
    - Options are accepted only in `A`-`E` order.
+   - If the expected number never appears, a number up to `maxNumberGap` higher resynchronizes (with a
+     warning). `N. Bu soru iptal edilmiştir` is skipped with a warning.
+   - `segments.ts` splits booklets where numbering restarts at 1; only the first segment is parsed.
    - `Çözüm :` (case-insensitive) starts the explanation; it never joins an option. Known HTML
      tags are stripped, `<br>` becomes a line break.
    - `Doğru cevap X şıkkıdır.` sets `correctOption` and closes the block; later stray lines are
@@ -52,6 +59,12 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
 8. **`index.ts` - merge.** Priority: footnote update > key table/compact key > inline answer.
    Cancelled wins. Warn on missing key entries, letters outside the options, inline/key
    disagreement, and key entries for unknown questions.
+
+## Text Quality Gate
+
+`readability.ts` / `quality.ts` flag unreadable blocks (per block and per `fontName`) and option markers without
+text; `ocrMerge.ts` swaps in OCR lines for those regions only. The OCR call itself lives in `src/pdf/ocrRepair.ts`
+(Android only). Judge readability by structure, never by a list of specific garbled strings.
 
 ## Known Limits (v1)
 

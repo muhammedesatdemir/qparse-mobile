@@ -2,13 +2,18 @@ import { KEY_HEADING_RE, findCompactKeyStart, looksLikeKeyGrid, parseAnswerKey }
 import type { AnswerKey } from './answerKey';
 import { chooseKeyGroup, findBookletLetter, headingLetter } from './keyGroups';
 import type { KeyGroup } from './keyGroups';
+import { bodyPages } from './body';
 import { splitColumns } from './columns';
-import { filterPageItems } from './filters';
+import { toLayoutPage } from './layout';
 import { buildLines } from './lines';
 import { parseQuestions } from './questionParser';
+import { splitBooklets } from './segments';
 import type { ParsedExam, ParsedQuestion, RawPage, RawTextItem } from './types';
 
 export * from './types';
+export { mergeOcr } from './ocrMerge';
+export { findTextDefects } from './quality';
+export type { PageDefects } from './quality';
 
 /**
  * Answer priority: footnote update > key table > inline "Doğru cevap" line.
@@ -43,17 +48,19 @@ function isQuestionPage(items: RawTextItem[]): boolean {
 /** Never throws on bad layout; problems are reported through `warnings`. */
 export function parseExam(pages: RawPage[]): ParsedExam {
   const warnings: string[] = [];
-  const bodyLines: string[] = [];
+  const pageLines: string[][] = [];
   const groups: KeyGroup[] = [];
   let inKeySection = false;
   let skippingBooklet = false;
   let questionLetter: string | null = null;
 
-  for (const page of pages) {
-    const items = filterPageItems(page);
-    let body = items;
+  // The booklet stamp is often a running header, so it is read before running text is removed.
+  const first = pages[0];
+  if (first) questionLetter = findBookletLetter(toLayoutPage(first).blocks.map((block) => block.item));
 
-    if (page === pages[0]) questionLetter = findBookletLetter(items);
+  for (const page of bodyPages(pages)) {
+    const items = page.blocks.map((block) => block.item);
+    let body = items;
 
     const heading = items.find((item) => KEY_HEADING_RE.test(item.str));
     if (inKeySection && !heading) {
@@ -73,15 +80,20 @@ export function parseExam(pages: RawPage[]): ParsedExam {
       body = [];
       groups.push({ letter: null, regions: [items] });
     }
-    for (const group of splitColumns(body, page.width, page.height)) bodyLines.push(...buildLines(group));
+    pageLines.push(splitColumns(body, page.width, page.height).flatMap(buildLines));
   }
+
+  const booklets = splitBooklets(pageLines);
+  const bodyLines = booklets[0] ?? [];
+  if (booklets.length > 1 || skippingBooklet) warnings.push('Only the first booklet was imported.');
 
   // A compact inline key (`1-A-(100001) ...`) may follow the last question without a heading.
   const compactStart = findCompactKeyStart(bodyLines);
   const questionLines = compactStart >= 0 ? bodyLines.slice(0, compactStart) : bodyLines;
   const compactLines = compactStart >= 0 ? bodyLines.slice(compactStart) : [];
 
-  const { questions: parsed, preamble } = parseQuestions(questionLines);
+  const { questions: parsed, preamble, warnings: numberWarnings } = parseQuestions(questionLines);
+  warnings.push(...numberWarnings);
   if (parsed.length === 0) warnings.push('No questions were found.');
 
   let questions = parsed;

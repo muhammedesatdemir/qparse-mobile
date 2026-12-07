@@ -31,6 +31,32 @@ function findGutter(items: RawTextItem[], pageWidth: number): Gutter | null {
   return best;
 }
 
+/**
+ * Fallback when no strip is completely empty: a stray item (often a mis-measured glyph run) must not merge two
+ * columns, so a strip crossed by very few items still counts if both sides are well filled.
+ */
+function findLooseGutter(items: RawTextItem[], pageWidth: number): Gutter | null {
+  const { gutterBand, minGutterFraction, maxGutterCrossShare, minColumnShare, minItemsForLooseGutter } = PARSER_CONFIG;
+  if (items.length < minItemsForLooseGutter) return null;
+  const width = pageWidth * minGutterFraction;
+  const allowed = Math.max(1, Math.floor(items.length * maxGutterCrossShare));
+  const side = items.length * minColumnShare;
+  let best: Gutter | null = null;
+  let fewest = allowed + 1;
+
+  for (let start = pageWidth * gutterBand.min; start + width <= pageWidth * gutterBand.max; start += width / 4) {
+    const end = start + width;
+    const crossing = items.filter((item) => item.x < end && item.x + item.width > start).length;
+    if (crossing >= fewest) continue;
+    const left = items.filter((item) => item.x + item.width <= start).length;
+    const right = items.filter((item) => item.x >= end).length;
+    if (left < side || right < side) continue;
+    best = { start, end };
+    fewest = crossing;
+  }
+  return best;
+}
+
 /** Items whose baseline lies in the top or bottom `edgeZoneFraction` of the page. */
 function isInEdgeZone(pageHeight: number): (item: RawTextItem) => boolean {
   const margin = pageHeight * PARSER_CONFIG.edgeZoneFraction;
@@ -49,7 +75,8 @@ export function splitColumns(items: RawTextItem[], pageWidth: number, pageHeight
   const edge = pageHeight === undefined ? () => false : isInEdgeZone(pageHeight);
   const narrow = items.filter((item) => item.width <= maxNarrow);
   // Titles and legal notices often run across the middle; they must not hide the gutter between the columns.
-  const gutter = findGutter(narrow.filter((item) => !edge(item)), pageWidth);
+  const inner = narrow.filter((item) => !edge(item));
+  const gutter = findGutter(inner, pageWidth) ?? findLooseGutter(inner, pageWidth);
   if (!gutter) return [items];
 
   const middle = (gutter.start + gutter.end) / 2;

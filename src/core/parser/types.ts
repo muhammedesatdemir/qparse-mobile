@@ -8,6 +8,8 @@
 
 // ---- Input ----
 
+export type TextSource = 'pdf' | 'ocr';
+
 export interface RawTextItem {
   str: string;
   x: number;
@@ -18,6 +20,8 @@ export interface RawTextItem {
   transform: number[];
   hasEOL?: boolean;
   fontName?: string;
+  /** Set on items merged in from OCR; otherwise the page's `scanned` flag decides. */
+  source?: TextSource;
 }
 
 export interface RawPage {

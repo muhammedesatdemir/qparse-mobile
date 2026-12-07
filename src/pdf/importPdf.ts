@@ -10,6 +10,7 @@ import { PdfExtractionError } from './adapter';
 import { MAX_PDF_MB, assertPdfSize } from './limits';
 import { describeKeyPages, describeOcrEngines, describeOcrPages, describeParsed } from './ocrDiagnostics';
 import { ocrPagesToRawPages } from './ocrAdapter';
+import { repairWithOcr } from './ocrRepair';
 import { shouldAskForRange } from './pageRange';
 import { readFileAsBase64 } from './readFile';
 
@@ -42,7 +43,7 @@ export interface ImportHooks {
   onPicked?: () => void;
   /** Scanned PDFs only: asks which pages to scan. Resolve `null` when the user cancels. */
   choosePageRange?: (pageCount: number) => Promise<PageRange | null>;
-  /** Scanned PDFs only: progress of the on-device OCR. */
+  /** Progress of the on-device OCR (scanned PDFs, or pages with unreadable text). */
   onOcrProgress?: (current: number, total: number) => void;
 }
 
@@ -54,14 +55,20 @@ function mapOcrError(error: unknown): unknown {
   return error;
 }
 
-/** Digital PDFs go through pdf.js. A PDF without a text layer falls back to on-device OCR when available. */
+/**
+ * Digital PDFs go through pdf.js; unreadable parts of their text are re-read with OCR when available.
+ * A PDF without a text layer is OCR'd as a whole.
+ */
 async function extractPages(
   asset: { uri: string },
   extract: (base64: string) => Promise<RawPage[]>,
   hooks: ImportHooks,
 ): Promise<{ pages: RawPage[]; scanned: boolean } | null> {
   try {
-    return { pages: await extract(await readFileAsBase64(asset.uri)), scanned: false };
+    const pages = await extract(await readFileAsBase64(asset.uri));
+    if (!isOcrAvailable()) return { pages, scanned: false };
+    const recognize = async (n: number) => ocrPagesToRawPages(await recognizePages(asset.uri, n, n))[0];
+    return { pages: await repairWithOcr(pages, recognize, hooks.onOcrProgress), scanned: false };
   } catch (error) {
     const scanned = error instanceof PdfExtractionError && error.code === 'no-text';
     if (!scanned || !isOcrAvailable() || !hooks.choosePageRange) throw error;

@@ -39,4 +39,38 @@ export const PARSER_CONFIG = {
   lineToleranceFactor: 0.5,
   /** A horizontal gap wider than height * this factor becomes a space. */
   wordGapFactor: 0.15,
+  /** Top and bottom fraction of the page searched for text that repeats across pages. */
+  runningBandFraction: 0.12,
+  /** Repeated text must sit at the same height / horizontal position within these page fractions. */
+  runningYTolerance: 0.01,
+  runningXTolerance: 0.03,
+  /** A gap wider than height * this factor separates two running-text segments on one row. */
+  segmentGapFactor: 3,
+  /**
+   * Fallback gutter search when a few items cross the middle: they may be at most this share of the items,
+   * each column needs `minColumnShare` of them, and the page needs `minItemsForLooseGutter`.
+   */
+  maxGutterCrossShare: 0.04,
+  minColumnShare: 0.25,
+  minItemsForLooseGutter: 12,
+  /** Text quality gate thresholds. */
+  quality: {
+    /** A word this long without any vowel is suspicious (shorter ones are often acronyms). */
+    minVowellessLetters: 5,
+    maxConsonantRun: 4,
+    minShareLetters: 7,
+    minVowelShare: 0.15,
+    /** A block is broken when this share (and count) of its letters is suspicious. */
+    blockShare: 0.5,
+    minBlockLetters: 3,
+    /** A font is broken when this share (and count) of its letters on a page is suspicious. */
+    fontShare: 0.3,
+    minFontLetters: 8,
+    /** How far right of a lone option marker its text may start, as a fraction of page width. */
+    orphanReachFraction: 0.4,
+  },
+  /** Numbering that restarts at 1 after at least this many questions opens a new booklet. */
+  minBookletQuestions: 3,
+  /** Largest run of unreadable question numbers the parser may skip over to resynchronize. */
+  maxNumberGap: 3,
 } as const;
