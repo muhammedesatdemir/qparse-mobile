@@ -33,6 +33,44 @@ export function splitEmbeddedOptions(options: ParsedOption[]): ParsedOption[] {
   return result;
 }
 
+const BARE_MARKER_RE = /(?:^|\s)([B-E])(\))?(?=\s|$)/g;
+/** A piece that cannot be an option of its own: a conjunction, or text ending in a list comma. */
+const LIST_PIECE_RE = /^(?:ve|veya|ile|and|or)$|[,;]$/i;
+
+/**
+ * Side-by-side short options whose `)` was lost: `55 B 60 65 D 75 E) 82`. Letters in label order are markers
+ * when at least three appear, or two of which one kept its `)`. One missing letter is recovered only when the text
+ * before the next marker is exactly two numbers (words cannot be told apart). Anything less consistent is left untouched.
+ */
+export function splitBareOptions(options: ParsedOption[]): ParsedOption[] {
+  const last = options[options.length - 1];
+  if (!last || options.length >= LABELS.length) return options;
+
+  const markers: { index: number; start: number; end: number; paren: boolean }[] = [];
+  for (const match of last.text.matchAll(BARE_MARKER_RE)) {
+    const index = LABELS.indexOf(match[1] as OptionLabel);
+    if (index <= (markers[markers.length - 1]?.index ?? options.length - 1)) continue;
+    markers.push({ index, start: match.index, end: match.index + match[0].length, paren: match[2] !== undefined });
+  }
+  if (markers.length < 2 || (markers.length < 3 && !markers.some((m) => m.paren))) return options;
+
+  const texts: string[] = [];
+  let label = options.length - 1;
+  let from = 0;
+  for (const marker of [...markers, { index: null, start: last.text.length, end: last.text.length }]) {
+    const piece = last.text.slice(from, marker.start).trim();
+    const missing = marker.index === null ? 0 : marker.index - label - 1;
+    const words = missing === 1 ? piece.split(/\s+/) : [piece];
+    if (missing > 1 || words.length !== missing + 1 || words.some((w) => w === '' || LIST_PIECE_RE.test(w))) return options;
+    if (missing === 1 && !words.every((w) => /^\d+(?:[.,]\d+)?$/.test(w))) return options;
+    texts.push(...words);
+    label = marker.index ?? label;
+    from = marker.end;
+  }
+  const recovered = texts.map((text, i): ParsedOption => ({ label: LABELS[options.length - 1 + i] as OptionLabel, text }));
+  return [...options.slice(0, -1), ...recovered];
+}
+
 /** Only I, V, X (or their OCR look-alikes `l`, `|`, `1`), commas, dashes, spaces and "ve"/"and". */
 const ROMAN_LIST_RE = /^[IVXl|1\s,\-–]+(?:\s+(?:ve|and)\s+[IVXl|1\s,\-–]+)?$/;
 
@@ -84,6 +122,6 @@ export function cleanOptionNoise(options: ParsedOption[]): ParsedOption[] {
 
 /** Full repair pipeline for one question's options. */
 export function finalizeOptions(options: ParsedOption[]): ParsedOption[] {
-  const split = splitEmbeddedOptions(options).map((option) => ({ label: option.label, text: repairRomanOption(option.text.trim()) }));
+  const split = splitBareOptions(splitEmbeddedOptions(options)).map((option) => ({ label: option.label, text: repairRomanOption(option.text.trim()) }));
   return cleanOptionNoise(split);
 }

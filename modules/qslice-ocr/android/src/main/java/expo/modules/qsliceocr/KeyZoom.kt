@@ -8,8 +8,8 @@ import kotlin.math.abs
  * page is read once more, zoomed in on the table only. The pass with the most valid cells wins.
  */
 
-/** Pixels per PDF point for the zoomed pass (the page pass uses 2.7). */
-internal const val ZOOM_SCALE = 4f
+/** Pixels per PDF point for the zoomed pass (the page pass uses 3.3). */
+internal const val ZOOM_SCALE = 5f
 
 /** Longest side of the zoomed bitmap, margin included. */
 internal const val MAX_ZOOM_SIDE = 3200f

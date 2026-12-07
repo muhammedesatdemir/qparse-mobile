@@ -48,6 +48,9 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
    - If the expected number never appears, a number up to `maxNumberGap` higher resynchronizes (with a
      warning). `N. Bu soru iptal edilmiştir` is skipped with a warning.
    - `segments.ts` splits booklets where numbering restarts at 1; only the first segment is parsed.
+   - `lostQuestion.ts`: options starting over (`A)`, or `B)` with a lost `A`) after a line ending in `?` open a
+     new question whose number was not read.
+   - `options.ts` also splits side-by-side options with lost `)` (`splitBareOptions`), only for consistent sequences.
    - `Çözüm :` (case-insensitive) starts the explanation; it never joins an option. Known HTML
      tags are stripped, `<br>` becomes a line break.
    - `Doğru cevap X şıkkıdır.` sets `correctOption` and closes the block; later stray lines are

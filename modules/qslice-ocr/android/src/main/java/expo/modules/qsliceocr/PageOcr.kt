@@ -12,11 +12,14 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** About 190 DPI: PDF points are 1/72 inch. */
-private const val RENDER_SCALE = 2.7f
+/** About 240 DPI (PDF points are 1/72 inch): an A4 page becomes roughly 1960 x 2780 px. */
+private const val RENDER_SCALE = 3.3f
 
-/** Longest bitmap side in pixels; keeps memory bounded for oversized pages. */
-private const val MAX_BITMAP_SIDE = 2400f
+/** Longest bitmap side in pixels; keeps memory bounded (about 22 MB per page bitmap). */
+private const val MAX_BITMAP_SIDE = 2800f
+
+/** Pixels darker than this count as ink when looking for the column gutter. */
+private const val INK_LEVEL = 128
 
 /**
  * Renders pages one at a time. ML Kit reads every page; Tesseract only re-reads the table of an answer key
@@ -47,21 +50,14 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
       var pieces: List<OcrPiece> = emptyList()
       var region: PixelRegion? = null
 
-      val rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      val prepared = renderClean(page, width, height, notes)
       try {
-        rendered.eraseColor(Color.WHITE) // PdfRenderer leaves transparent pixels where the page has no paint
-        page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-        val prepared = whitenLightGray(rendered, whitePointFromHistogram(sampleHistogram(rendered)))
-        try {
-          val boxes = readBoxes(prepared, width / 2)
-          region = findKeyRegion(boxes, width, height)
-          pieces = boxes
-          notes.add("engine=mlkit")
-        } finally {
-          prepared.recycle()
-        }
+        val boxes = readPage(prepared, notes)
+        region = findKeyRegion(boxes, width, height)
+        pieces = boxes
+        notes.add("engine=mlkit")
       } finally {
-        rendered.recycle()
+        prepared.recycle()
       }
 
       // At most one extra pass per page, and only on answer key pages (battery and heat).
@@ -82,8 +78,54 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
     }
   }
 
+  /** The page as black text on white: rendered, then watermark and gray background removed. */
+  private fun renderClean(page: PdfRenderer.Page, width: Int, height: Int, notes: MutableList<String>): Bitmap {
+    val rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    try {
+      rendered.eraseColor(Color.WHITE) // PdfRenderer leaves transparent pixels where the page has no paint
+      page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+      val levels = levelsFor(sampleHistogram(rendered))
+      notes.add("white=${levels.white}")
+      return applyLevels(rendered, levels)
+    } finally {
+      rendered.recycle()
+    }
+  }
+
+  /** Two-column pages are recognized column by column; boxes come back in page pixels. */
+  private fun readPage(prepared: Bitmap, notes: MutableList<String>): List<OcrPiece> {
+    val band = findColumnBand(prepared.width, prepared.height, darkPixels(prepared))
+    notes.add(if (band == null) "columns=1" else "columns=2")
+    return readRegions(prepared.width, prepared.height, band).flatMap { region ->
+      if (region.side == 0 && band == null) return@flatMap readBoxes(prepared, prepared.width / 2)
+      val crop = Bitmap.createBitmap(prepared, region.left, region.top, region.right - region.left, region.bottom - region.top)
+      try {
+        // Inside one column there is no middle axis to split lines at.
+        val axis = if (region.side == 0) crop.width / 2 else -1
+        readBoxes(crop, axis)
+          .map { it.copy(left = it.left + region.left, top = it.top + region.top, right = it.right + region.left, bottom = it.bottom + region.top) }
+          .filter { keepsPiece(region, band, (it.left + it.right) / 2) }
+      } finally {
+        if (crop !== prepared) crop.recycle()
+      }
+    }
+  }
+
+  private fun darkPixels(bitmap: Bitmap): BooleanArray {
+    val width = bitmap.width
+    val dark = BooleanArray(width * bitmap.height)
+    val row = IntArray(width)
+    for (y in 0 until bitmap.height) {
+      bitmap.getPixels(row, 0, width, 0, y, width, 1)
+      // The bitmap is grayscale after the levels step, so one channel is the luminance.
+      for (x in 0 until width) dark[y * width + x] = (row[x] and 0xFF) < INK_LEVEL
+    }
+    return dark
+  }
+
   /** ML Kit line boxes (and column-split parts) of an already prepared bitmap. The bitmap stays the caller's. */
   private fun readBoxes(prepared: Bitmap, axisX: Int): List<OcrPiece> {
+    if (prepared.width < 32 || prepared.height < 32) return emptyList()
     val text = Tasks.await(recognizer.process(InputImage.fromBitmap(prepared, 0)))
     return text.textBlocks.flatMap { it.lines }.flatMap { splitAtGaps(it, axisX) }
   }
@@ -120,7 +162,7 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
         postTranslate(ZOOM_MARGIN - leftPt * zoom, ZOOM_MARGIN - topPt * zoom)
       }
       page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-      val prepared = whitenLightGray(bitmap, whitePointFromHistogram(sampleHistogram(bitmap)))
+      val prepared = applyLevels(bitmap, levelsFor(sampleHistogram(bitmap)))
       try {
         val textHeights = first.filter { region.contains(it) }.map { (it.bottom - it.top).toFloat() }.sorted()
         val textHeightPx = (textHeights.getOrElse(textHeights.size / 2) { 0f } / baseScale) * zoom

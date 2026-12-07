@@ -1,6 +1,7 @@
 import { PARSER_CONFIG } from './config';
 import { CANCELLED_STEM_RE, OPTION_RE, QUESTION_RE, startsRealQuestion } from './markers';
 import { finalizeOptions } from './options';
+import { findLostQuestion } from './lostQuestion';
 import { formatStem } from './premises';
 import type { OptionLabel, ParsedOption, ParsedQuestion } from './types';
 
@@ -23,6 +24,8 @@ interface Draft {
   options: ParsedOption[];
   explanation: string;
   answer: OptionLabel | null;
+  /** Lines of the latest option: its first line, then everything appended to it. */
+  tail: string[];
 }
 
 export interface QuestionParseResult {
@@ -88,7 +91,7 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
       }
       if (acceptsNumber(lines, i, number, expected)) {
         for (let n = expected; n < number; n++) skipped.push(`Question ${n} could not be read.`);
-        current = { number, stem: q[2] ?? '', options: [], explanation: '', answer: null };
+        current = { number, stem: q[2] ?? '', options: [], explanation: '', answer: null, tail: [] };
         drafts.push(current);
         expected = number + 1;
         state = 'inStem';
@@ -114,10 +117,30 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
 
     // 3. Option start: must be the next label in A..E order, never inside a solution.
     const o = OPTION_RE.exec(line);
-    const nextLabel = current ? LABELS[current.options.length] : undefined;
+    let nextLabel = current ? LABELS[current.options.length] : undefined;
+    // Options starting over inside the last option mean the next question's number was not read.
+    if (current && state === 'inOption' && o && o[1] !== nextLabel) {
+      const lost = findLostQuestion(current.tail, o[1] ?? '', current.options.length);
+      const last = current.options[current.options.length - 1];
+      if (lost && last) {
+        last.text = lost.keep.join(' ').trim();
+        const numbered = QUESTION_RE.exec(lost.stem[0] ?? '');
+        const read = Number(numbered?.[1] ?? 0);
+        const valid = read >= expected && read <= expected + PARSER_CONFIG.maxNumberGap;
+        const recovered = valid ? read : expected;
+        const stem = valid ? [numbered?.[2] ?? '', ...lost.stem.slice(1)] : lost.stem;
+        skipped.push(`Question ${recovered} was recovered from the previous question's options.`);
+        const options: ParsedOption[] = lost.optionA === null ? [] : [{ label: 'A', text: lost.optionA }];
+        current = { number: recovered, stem: stem.join(' ').trim(), options, explanation: '', answer: null, tail: [] };
+        drafts.push(current);
+        expected = recovered + 1;
+        nextLabel = LABELS[options.length];
+      }
+    }
     const optionsOpen = state === 'inStem' || state === 'inOption';
     if (current && optionsOpen && o && nextLabel && o[1] === nextLabel) {
       current.options.push({ label: nextLabel, text: o[2] ?? '' });
+      current.tail = [o[2] ?? ''];
       state = 'inOption';
       continue;
     }
@@ -128,6 +151,7 @@ export function parseQuestions(lines: string[]): QuestionParseResult {
     } else if (state === 'inOption') {
       const last = current.options[current.options.length - 1];
       if (last) last.text = append(last.text, line);
+      current.tail.push(line);
     } else if (state === 'inExplanation') {
       current.explanation = append(current.explanation, line);
     } else if (state === 'inStem') {

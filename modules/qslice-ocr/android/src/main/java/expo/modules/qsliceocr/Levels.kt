@@ -30,6 +30,53 @@ private const val PAPER_LOW = 236
 private const val EDGE_BINS = 4
 private const val DIP_RATIO = 2
 
+/** A watermark printed in one flat tone: searched in this luminance range. */
+private const val TONE_LOW = 90
+private const val TONE_HIGH = 230
+/** The tone must hold this share of the samples and stand this many times above its surroundings. */
+private const val TONE_MIN_SHARE = 0.005f
+private const val TONE_SPIKE_RATIO = 4f
+/** The white point goes this far below the tone; black text keeps its anti-aliased core below it. */
+private const val TONE_MARGIN = 10
+private const val TONE_BLACK_POINT = 40f
+
+/** Input luminance mapped to black and to white. */
+internal data class Levels(val black: Float, val white: Int)
+
+/**
+ * The luminance of a single-tone watermark, or `null`. Such a mark is a sharp spike in the histogram;
+ * anti-aliased text edges and scanner noise spread smoothly and never form one.
+ */
+internal fun flatWatermarkTone(histogram: IntArray): Int? {
+  val total = histogram.sum()
+  if (total == 0) return null
+  var best: Int? = null
+  var bestCount = 0
+  for (tone in TONE_LOW..TONE_HIGH) {
+    val own = histogram[tone - 1] + histogram[tone] + histogram[tone + 1]
+    var around = 0
+    for (k in 3..10) around += histogram[tone - k] + histogram[tone + k]
+    val spike = own / 3f >= TONE_SPIKE_RATIO * maxOf(around / 16f, 1f)
+    // Neighbouring windows can hold the same samples; the one centered on the peak wins.
+    val higher = own > bestCount || (own == bestCount && histogram[tone] > histogram[best ?: tone])
+    if (spike && own >= total * TONE_MIN_SHARE && higher) {
+      best = tone
+      bestCount = own
+    }
+  }
+  return best
+}
+
+/** Cuts below a flat watermark tone when there is one, otherwise only pale gray is whitened. */
+internal fun levelsFor(histogram: IntArray): Levels {
+  val tone = flatWatermarkTone(histogram)
+  return if (tone == null) {
+    Levels(BLACK_POINT, whitePointFromHistogram(histogram))
+  } else {
+    Levels(TONE_BLACK_POINT, tone - TONE_MARGIN)
+  }
+}
+
 /**
  * Picks the white point from a 256-bin luminance histogram. A page with a watermark shows three modes:
  * dark ink, pale gray and white paper. The cut goes at the valley between ink and the gray mode, nudged
@@ -77,9 +124,9 @@ internal fun sampleHistogram(bitmap: Bitmap): IntArray {
 }
 
 /** Grayscale plus a linear levels stretch (black point to white point), drawn through a `ColorMatrixColorFilter`. */
-internal fun whitenLightGray(source: Bitmap, whitePoint: Int): Bitmap {
-  val gain = 255f / (whitePoint - BLACK_POINT)
-  val offset = -BLACK_POINT * gain
+internal fun applyLevels(source: Bitmap, levels: Levels): Bitmap {
+  val gain = 255f / (levels.white - levels.black)
+  val offset = -levels.black * gain
   val matrix = ColorMatrix().apply { setSaturation(0f) }
   matrix.postConcat(
     ColorMatrix(
