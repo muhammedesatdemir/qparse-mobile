@@ -78,6 +78,7 @@ async function extractPages(
     const pageCount = await getPageCount(asset.uri);
     const range = shouldAskForRange(pageCount) && hooks.choosePageRange ? await hooks.choosePageRange(pageCount) : { start: 1, end: pageCount };
     if (!range) return null;
+    console.log(`[import] no text layer; OCR of whole pages ${range.start}-${range.end}`);
     hooks.onOcrProgress?.(1, range.end - range.start + 1);
     const results = await recognizePages(asset.uri, range.start, range.end, (p) => hooks.onOcrProgress?.(p.current, p.total));
     const pages = ocrPagesToRawPages(results);

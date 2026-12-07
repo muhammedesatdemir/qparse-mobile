@@ -40,13 +40,15 @@ export function measureText(text: string): Readability {
     const letters = (token.match(LETTER_RE) ?? []).join('');
     if (letters === '') continue;
     result.letters += letters.length;
-    if (/\p{N}/u.test(token) || ADDRESS_RE.test(token)) continue; // formulas, codes, addresses
-    const odd =
-      (letters.length >= 3 && !NATIVE_LETTERS_RE.test(letters)) ||
-      SYMBOL_IN_WORD_RE.test(token) ||
-      STRAY_MARK_RE.test(token) ||
-      hasUnmatchedBracket(token) ||
-      hasOddStructure(letters);
+    if (ADDRESS_RE.test(token)) continue;
+    // Formulas and codes carry digits and symbols, so only their letter structure counts against them.
+    const odd = /\p{N}/u.test(token)
+      ? letters.length >= PARSER_CONFIG.quality.minVowellessLetters && hasOddStructure(letters)
+      : (letters.length >= 3 && !NATIVE_LETTERS_RE.test(letters)) ||
+        SYMBOL_IN_WORD_RE.test(token) ||
+        STRAY_MARK_RE.test(token) ||
+        hasUnmatchedBracket(token) ||
+        hasOddStructure(letters);
     if (odd) result.suspicious += letters.length;
   }
   return result;

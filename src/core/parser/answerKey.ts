@@ -2,7 +2,8 @@ import { buildLines, groupRows } from './lines';
 import type { OptionLabel, RawTextItem } from './types';
 
 /** Item-level heading that starts the answer key section (Turkish or English). */
-export const KEY_HEADING_RE = /^[\s:()|.–-]*(?:cevap\s+anahtar[ıiİI]|answer\s+key)[\s:()|.–-]*$/i;
+export const KEY_HEADING_RE =
+  /^[\s:()|.–-]*(?:[A-D]\s+(?:grubu|k[iİ]tap[cçÇ][ıiİI][ğĞ][ıiİI]|k[iİ]tap[cçÇ][ıiİI]k)\s+)?(?:cevap\s+anahtar[ıiİI]|answer\s+key)[\s:()|.–-]*$/i;
 
 /** e.g. "9. Sorunun cevabı C olarak güncellenmiştir" */
 const UPDATE_RE = /^(\d{1,3})\s*[.)]\s*soru\S*\s+cevab\S*\s+([A-E])\s+olarak\s+güncellen\S*/i;

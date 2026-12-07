@@ -14,6 +14,8 @@ export async function repairWithOcr(
   onProgress?: (current: number, total: number) => void,
 ): Promise<RawPage[]> {
   const defects = findTextDefects(pages);
+  // Local diagnostics (logcat): counts only, never document content.
+  console.log(`[import] text layer on ${pages.length} page(s); ${defects.length} need OCR repair`);
   const repaired = new Map<number, RawPage>();
   for (const [index, defect] of defects.entries()) {
     onProgress?.(index + 1, defects.length);

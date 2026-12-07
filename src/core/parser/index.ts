@@ -70,7 +70,9 @@ export function parseExam(pages: RawPage[]): ParsedExam {
       if (!skippingBooklet) groups[groups.length - 1]?.regions.push(items);
     } else if (heading) {
       // Every key heading opens a new group, so booklet B's key can never overwrite booklet A's.
-      body = inKeySection ? [] : items.filter((item) => item.y > heading.y);
+      // Text above the heading is body only if it still holds questions; a key page's own title is not.
+      const above = items.filter((item) => item.y > heading.y);
+      body = !inKeySection && above.some((item) => /^(?:[A-E]\s*\)|\d{1,3}\s*[.)])/.test(item.str.trim())) ? above : [];
       skippingBooklet = false;
       inKeySection = true;
       groups.push({ letter: headingLetter(items, heading), regions: [items.filter((item) => item.y <= heading.y)] });

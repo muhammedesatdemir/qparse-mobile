@@ -66,6 +66,8 @@ export const PARSER_CONFIG = {
     /** A font is broken when this share (and count) of its letters on a page is suspicious. */
     fontShare: 0.3,
     minFontLetters: 8,
+    /** Words of a broken font closer than height * this factor belong to one unreadable run. */
+    runGapFactor: 1.5,
     /** How far right of a lone option marker its text may start, as a fraction of page width. */
     orphanReachFraction: 0.4,
   },

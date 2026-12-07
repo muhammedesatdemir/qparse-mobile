@@ -41,11 +41,11 @@ describe('text quality gate', () => {
     const good = font(textItem('B) Bravo secenek', 40, 380), 'f1');
     const bad = font(textItem(shifted('Denge egzersizi'), 55, 400), 'f2');
     const [defect] = findTextDefects([page([textItem('A)', 40, 400), bad, good])]);
-    expect(defect?.broken).toEqual([bad]);
+    expect(defect?.runs.map((run) => run.items)).toEqual([[bad]]);
   });
 
   it('flags an option marker that has no text, but not wrapped text', () => {
-    expect(findTextDefects([page(block(['A)', 'B) Bravo', 'C) Charlie'], 40))])[0]?.regions).toHaveLength(1);
+    expect(findTextDefects([page(block(['A)', 'B) Bravo', 'C) Charlie'], 40))])[0]?.runs).toHaveLength(1);
     const wrapped = [textItem('A)', 40, 400), textItem('wrapped option text', 55, 386)];
     expect(findTextDefects([page(wrapped)])).toEqual([]);
   });
@@ -59,7 +59,7 @@ describe('OCR repair', () => {
     textItem('B) Bravo', 40, 560),
   ]);
   const ocr: RawPage = {
-    ...page([textItem('1. Sample stem?', 40, 600), textItem('A) Denge egzersizi', 40, 581), textItem('B) Bravo', 40, 560)]),
+    ...page([textItem('1. Sample stem?', 40, 600), textItem('A) Denge egzersizi', 40, 581), textItem('B) Bravvo', 40, 560)]),
     scanned: true,
   };
 

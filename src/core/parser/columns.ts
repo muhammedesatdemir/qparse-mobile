@@ -63,6 +63,14 @@ function isInEdgeZone(pageHeight: number): (item: RawTextItem) => boolean {
   return (item) => item.y <= margin || item.y >= pageHeight - margin;
 }
 
+/** X position separating two columns, or `null` for a single column. */
+export function columnSplit(items: RawTextItem[], pageWidth: number, pageHeight: number): number | null {
+  const edge = isInEdgeZone(pageHeight);
+  const inner = items.filter((item) => item.width <= pageWidth * PARSER_CONFIG.wideItemFraction && !edge(item));
+  const gutter = findGutter(inner, pageWidth) ?? findLooseGutter(inner, pageWidth);
+  return gutter ? (gutter.start + gutter.end) / 2 : null;
+}
+
 /**
  * Returns item groups in reading order: full-width items above the columns,
  * the left column, the right column, then remaining full-width items.

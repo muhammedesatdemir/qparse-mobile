@@ -2,70 +2,67 @@
 import { bodyPages } from './body';
 import { PARSER_CONFIG } from './config';
 import type { LayoutBlock, LayoutPage } from './layout';
+import { groupRows } from './lines';
 import { measureText } from './readability';
 import type { Readability } from './readability';
-import type { RawPage, RawTextItem } from './types';
-
-/** A page area whose text should come from OCR instead of the text layer. */
-export interface Region {
-  left: number;
-  right: number;
-  bottom: number;
-  top: number;
-}
+import { textRuns } from './runs';
+import type { TextRun } from './runs';
+import type { RawPage } from './types';
 
 export interface PageDefects {
   pageNumber: number;
-  /** Items whose text is unreadable. */
-  broken: RawTextItem[];
-  regions: Region[];
+  runs: TextRun[];
 }
 
-const blockRegion = (b: LayoutBlock, right = b.x + b.width): Region => ({
-  left: b.x,
-  right,
-  bottom: b.y - b.height * 0.3,
-  top: b.y + b.height,
-});
+/**
+ * Blocks that touch each other in one font are one word split by the PDF; it is judged as a whole
+ * (a lone `)` and a lone `JSLJ` look harmless, `)JSLJ` does not).
+ */
+function words(blocks: LayoutBlock[]): { parts: LayoutBlock[]; text: string }[] {
+  const byItem = new Map(blocks.map((b) => [b.item, b]));
+  return groupRows(blocks.map((b) => b.item)).flatMap((row) => {
+    const result: { parts: LayoutBlock[]; text: string }[] = [];
+    for (const block of row.flatMap((item) => byItem.get(item) ?? [])) {
+      const word = result[result.length - 1];
+      const last = word?.parts[word.parts.length - 1];
+      if (word && last && last.fontName === block.fontName && block.x - (last.x + last.width) <= block.height * PARSER_CONFIG.wordGapFactor) {
+        word.parts.push(block);
+        word.text += block.text;
+      } else {
+        result.push({ parts: [block], text: block.text });
+      }
+    }
+    return result;
+  });
+}
 
 /** A block is broken on its own evidence, or because its font is broken and it shows any symptom. */
 function brokenBlocks(page: LayoutPage): LayoutBlock[] {
   const { blockShare, fontShare, minBlockLetters, minFontLetters } = PARSER_CONFIG.quality;
-  const scored = page.blocks.filter((b) => b.source === 'pdf').map((block) => ({ block, score: measureText(block.text) }));
+  const scored = words(page.blocks.filter((b) => b.source === 'pdf')).map(({ parts, text }) => ({
+    parts,
+    fontName: parts[0]?.fontName,
+    score: measureText(text),
+  }));
   const fonts = new Map<string, Readability>();
-  for (const { block, score } of scored) {
-    const font = fonts.get(block.fontName ?? '') ?? { letters: 0, suspicious: 0 };
-    fonts.set(block.fontName ?? '', { letters: font.letters + score.letters, suspicious: font.suspicious + score.suspicious });
+  for (const { fontName, score } of scored) {
+    const font = fonts.get(fontName ?? '') ?? { letters: 0, suspicious: 0 };
+    fonts.set(fontName ?? '', { letters: font.letters + score.letters, suspicious: font.suspicious + score.suspicious });
   }
   return scored
-    .filter(({ block, score }) => {
+    .filter(({ fontName, score }) => {
       if (score.suspicious === 0) return false;
       if (score.suspicious >= minBlockLetters && score.suspicious / score.letters >= blockShare) return true;
-      const font = block.fontName === undefined ? undefined : fonts.get(block.fontName);
+      const font = fontName === undefined ? undefined : fonts.get(fontName);
       return !!font && font.suspicious >= minFontLetters && font.suspicious / font.letters >= fontShare;
     })
-    .map(({ block }) => block);
+    .flatMap(({ parts }) => parts);
 }
 
-/** Option markers with nothing beside them and no wrapped text below: their text is missing or misplaced. */
-function orphanLabels(page: LayoutPage): Region[] {
-  const reach = page.width * PARSER_CONFIG.quality.orphanReachFraction;
-  return page.blocks.flatMap((label) => {
-    if (label.source !== 'pdf' || !/^[A-E]\s*\)$/.test(label.text)) return [];
-    const near = page.blocks.filter((b) => b !== label && b.x > label.x && b.x < label.x + reach);
-    const beside = near.some((b) => Math.abs(b.y - label.y) <= label.height * 0.7);
-    const below = near.some(
-      (b) => label.y - b.y > 0 && label.y - b.y <= label.height * 1.8 && !/^(?:[A-E]\s*\)|\d{1,3}\s*[.)])/.test(b.text),
-    );
-    return beside || below ? [] : [blockRegion(label, label.x + reach)];
-  });
-}
-
-/** Pages that need OCR help, with the areas concerned. Running text is excluded, so a bad footer costs nothing. */
+/** Pages that need OCR help, with the runs concerned. Running text is excluded, so a bad footer costs nothing. */
 export function findTextDefects(pages: RawPage[]): PageDefects[] {
   return bodyPages(pages).flatMap((page) => {
-    const broken = brokenBlocks(page);
-    const regions = [...broken.map((b) => blockRegion(b)), ...orphanLabels(page)];
-    return regions.length === 0 ? [] : [{ pageNumber: page.pageNumber, broken: broken.map((b) => b.item), regions }];
+    const runs = textRuns(page, new Set(brokenBlocks(page)));
+    return runs.length === 0 ? [] : [{ pageNumber: page.pageNumber, runs }];
   });
 }

@@ -63,7 +63,8 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
 ## Text Quality Gate
 
 `readability.ts` / `quality.ts` flag unreadable blocks (per block and per `fontName`) and option markers without
-text; `ocrMerge.ts` swaps in OCR lines for those regions only. The OCR call itself lives in `src/pdf/ocrRepair.ts`
+text; `runs.ts` bounds each unreadable run (broken fonts misreport widths, so never trust `x + width`) and
+`ocrMerge.ts` replaces only those items. Readable items are never removed or rewritten. The OCR call itself lives in `src/pdf/ocrRepair.ts`
 (Android only). Judge readability by structure, never by a list of specific garbled strings.
 
 ## Known Limits (v1)
