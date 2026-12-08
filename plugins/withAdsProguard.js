@@ -6,15 +6,28 @@ const fs = require('fs');
 const path = require('path');
 const { withDangerousMod } = require('expo/config-plugins');
 
-const MARKER = '# QSlice: Google Mobile Ads';
-const RULES = `
-${MARKER}
+/** Each block is added once, found again by its first line. */
+const BLOCKS = [
+  `# QSlice: Google Mobile Ads
 -keep class io.invertase.googlemobileads.** { *; }
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.android.ump.** { *; }
-`;
+`,
+  // The ads SDK brings WorkManager, which starts with the app and builds its Room database by reflection.
+  // R8 full mode drops constructors unless a rule names them: without these the release build crashes on launch.
+  `# QSlice: WorkManager, Room and App Startup
+-keep class * extends androidx.work.Worker { public <init>(...); }
+-keep class * extends androidx.work.InputMerger { public <init>(); }
+-keep class * extends androidx.room.RoomDatabase { public <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep @androidx.room.Entity class *
+-dontwarn androidx.room.paging.**
+-keep class androidx.startup.** { *; }
+`,
+];
 
-const addRules = (source) => (source.includes(MARKER) ? source : `${source}${RULES}`);
+const addRules = (source) =>
+  BLOCKS.reduce((text, block) => (text.includes(block.split('\n')[0]) ? text : `${text}\n${block}`), source);
 
 module.exports = (config) =>
   withDangerousMod(config, [
