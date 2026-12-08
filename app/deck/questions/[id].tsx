@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { unexpectedErrorMessage } from '../../../src/i18n/errorMessage';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../../../src/i18n/LocaleProvider';
 import { useDialog } from '../../../src/components/AppDialog';
@@ -31,11 +31,16 @@ export default function ReviewQuestions() {
   }, [id]);
 
   const repair = useDeckRepair(Number(id), load);
-  const header = repair.start ? (
-    <RepairStrip text={t('repairStrip')} onPress={repair.start} />
-  ) : repair.status.repaired ? (
-    <RepairDoneStrip canRevert={repair.status.canRevert} onRevert={repair.revert} />
-  ) : undefined;
+  const { turnsUsed, canRevert, scope } = repair.status;
+  const header =
+    turnsUsed > 0 ? (
+      <View style={styles.repairHeader}>
+        <RepairDoneStrip canRevert={canRevert} onRevert={repair.revert} />
+        {repair.start && scope ? <RepairStrip text={t('repairContinueStrip', { remaining: scope.questionPages.length })} onPress={repair.start} /> : null}
+      </View>
+    ) : repair.start ? (
+      <RepairStrip text={t('repairStrip')} onPress={repair.start} />
+    ) : undefined;
 
   useFocusEffect(
     useCallback(() => {
@@ -53,10 +58,10 @@ export default function ReviewQuestions() {
         ListHeaderComponent={header}
         renderItem={({ item }) => <QuestionCard question={item} selected={null} reveal onEdit={setEditing} />}
       />
-      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} onRepair={repair.start} />
+      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} onRepair={repair.start} repairContinues={turnsUsed > 0} />
       <RepairFlowHost flow={repair.flow} />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ list: { padding: space.lg, gap: space.lg } });
+const styles = StyleSheet.create({ list: { padding: space.lg, gap: space.lg }, repairHeader: { gap: space.sm } });

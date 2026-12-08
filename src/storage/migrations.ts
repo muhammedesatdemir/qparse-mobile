@@ -70,6 +70,22 @@ const MIGRATIONS: string[] = [
   ALTER TABLE deck_sources ADD COLUMN repaired_at TEXT;
   UPDATE deck_sources SET repaired_at = (SELECT created_at FROM repair_backups b WHERE b.deck_id = deck_sources.deck_id);
   `,
+  // v7: up to two repair turns per deck. Decks repaired before count one turn over the pages that rule sent:
+  // all of them when they fitted in six, else the first ones beside (at most two) key pages. `repaired_at` is unused.
+  `
+  ALTER TABLE deck_sources ADD COLUMN repaired_question_pages TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE deck_sources ADD COLUMN repair_turns_used INTEGER NOT NULL DEFAULT 0;
+  UPDATE deck_sources SET repair_turns_used = 1, repaired_question_pages = CASE
+    WHEN json_array_length(question_pages) + (SELECT COUNT(*) FROM json_each(deck_sources.key_pages) k
+      WHERE k.value NOT IN (SELECT value FROM json_each(deck_sources.question_pages))) <= 6 THEN question_pages
+    ELSE (SELECT json_group_array(q.value) FROM json_each(deck_sources.question_pages) q
+      WHERE q.value NOT IN (SELECT value FROM json_each(deck_sources.key_pages) WHERE key < 2)
+        AND (SELECT COUNT(*) FROM json_each(deck_sources.question_pages) e WHERE e.key <= q.key
+          AND e.value NOT IN (SELECT value FROM json_each(deck_sources.key_pages) WHERE key < 2))
+          <= 6 - MIN(json_array_length(deck_sources.key_pages), 2))
+    END
+  WHERE repaired_at IS NOT NULL;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

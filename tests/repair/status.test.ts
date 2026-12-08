@@ -6,17 +6,29 @@ import type { DeckSource, RepairAccessState } from '../../src/storage/repairs';
 import { keyPage, question, sampleQuestion, standardExamPages, twoColumnPage } from '../parser/builders';
 
 const access: RepairAccessState = { freeSmartRepairUsed: true, smartRepairCredits: 0, lastFallbackDay: null };
-const source: DeckSource = { pages: { questions: [1], answerKey: [2] }, lowConfidence: true, suggestionDismissed: false, repaired: false };
+const source: DeckSource = { pages: { questions: [1], answerKey: [2] }, lowConfidence: true, suggestionDismissed: false, repairedQuestionPages: [], repairTurnsUsed: 0 };
 const describeWith = (over: Partial<DeckSource> | null, available = true) =>
   describeDeckRepair({ source: over && { ...source, ...over }, available, access, canRevert: false });
 
 describe('describeDeckRepair', () => {
   it('offers a repair and suggests it for a damaged read', () => {
-    expect(describeWith({})).toMatchObject({ offer: 'ad', suggest: true, repaired: false });
+    expect(describeWith({})).toMatchObject({ offer: 'ad', suggest: true, turnsUsed: 0 });
   });
 
-  it('never offers or suggests a second repair', () => {
-    expect(describeWith({ repaired: true })).toMatchObject({ offer: null, scope: null, suggest: false, repaired: true });
+  const long = { questions: Array.from({ length: 14 }, (_, i) => i + 1), answerKey: [15] };
+
+  it('offers a second turn for the remaining pages, without the unasked hint', () => {
+    const second = describeWith({ pages: long, repairedQuestionPages: [1, 2, 3, 4, 5], repairTurnsUsed: 1 });
+    expect(second).toMatchObject({ offer: 'ad', suggest: false, turnsUsed: 1 });
+    expect(second.scope?.questionPages).toEqual([6, 7, 8, 9, 10]);
+  });
+
+  it('locks after two turns, even with pages left', () => {
+    expect(describeWith({ pages: long, repairedQuestionPages: [1, 2], repairTurnsUsed: 2 })).toMatchObject({ offer: null, scope: null });
+  });
+
+  it('locks once every question page is repaired', () => {
+    expect(describeWith({ repairedQuestionPages: [1], repairTurnsUsed: 1 })).toMatchObject({ offer: null, scope: null, suggest: false });
   });
 
   it('does not suggest for a clean read or after the hint was closed, but still offers', () => {

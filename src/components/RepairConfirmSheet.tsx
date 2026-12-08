@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MAX_REPAIR_PAGES } from '../config/aiRepair';
 import type { MessageKey } from '../i18n';
 import { useI18n } from '../i18n/LocaleProvider';
 import type { RepairOffer } from '../repair/access';
@@ -10,6 +9,7 @@ import { colors, font, layout, radius, space } from '../theme/tokens';
 import { Button } from './Button';
 
 const MESSAGES: Record<RepairOffer, MessageKey> = { free: 'repairOfferFree', credit: 'repairOfferCredit', ad: 'repairOfferAd' };
+const BUTTONS: Record<RepairOffer, MessageKey> = { free: 'repairStartFree', credit: 'repairStartCredit', ad: 'repairStartAd' };
 
 interface RepairConfirmSheetProps {
   pending: PendingRepair | null;
@@ -22,7 +22,7 @@ export function RepairConfirmSheet({ pending, onConfirm, onCancel }: RepairConfi
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const scope = pending?.scope;
-  const byAd = pending?.offer === 'ad';
+  const offer = pending?.offer ?? 'free';
   return (
     <Modal visible={pending !== null} transparent animationType="slide" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
@@ -32,24 +32,23 @@ export function RepairConfirmSheet({ pending, onConfirm, onCancel }: RepairConfi
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
             <Text style={styles.title}>{t('repairTitle')}</Text>
             {pending ? <Text style={styles.message}>{t(MESSAGES[pending.offer])}</Text> : null}
-            {scope && scope.skippedPages > 0 ? (
+            {scope ? (
+              <Text style={styles.message}>
+                {t('repairBatch', { count: scope.picks.length, pages: scope.picks.map((pick) => pick.page).join(', ') })}
+              </Text>
+            ) : null}
+            {scope && scope.nextPages > 0 ? <Text style={styles.small}>{t('repairNext', { remaining: scope.nextPages })}</Text> : null}
+            {scope && scope.uncoveredPages > 0 ? (
               <View style={styles.warning}>
                 <Ionicons name="warning" size={20} color={colors.warn} />
-                <Text style={styles.warningText}>
-                  {t(scope.hasKey ? 'repairLimit' : 'repairLimitNoKey', {
-                    totalPages: scope.totalPages,
-                    max: MAX_REPAIR_PAGES,
-                    questionPages: scope.questionPages,
-                    skippedPages: scope.skippedPages,
-                  })}
-                </Text>
+                <Text style={styles.warningText}>{t('repairUncovered', { remaining: scope.uncoveredPages })}</Text>
               </View>
             ) : null}
             <Text style={styles.small}>{t('repairDisclosure')}</Text>
             <Text style={styles.small}>{t('repairOnce')}</Text>
             <Text style={styles.footnote}>{t('repairFootnote')}</Text>
           </ScrollView>
-          <Button title={t(byAd ? 'repairStartAd' : 'repairStart')} icon={byAd ? 'play-circle-outline' : 'sparkles-outline'} onPress={onConfirm} />
+          <Button title={t(BUTTONS[offer])} icon={offer === 'ad' ? 'play-circle-outline' : 'sparkles-outline'} onPress={onConfirm} />
           <Button title={t('cancel')} variant="secondary" onPress={onCancel} />
         </View>
       </View>

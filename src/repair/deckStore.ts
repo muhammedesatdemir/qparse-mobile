@@ -17,12 +17,12 @@ export async function readDeckRepair(deckId: number): Promise<DeckRepair> {
   });
 }
 
-/** Returns the number of questions changed or added. */
-export async function applyResult(deckId: number, result: RepairResult): Promise<number> {
+/** Writes the result of a turn over `pages`. Returns the number of questions changed or added. */
+export async function applyResult(deckId: number, result: RepairResult, pages: number[]): Promise<number> {
   const db = await getDatabase();
   const loaded = await getDeckWithQuestions(db, deckId);
   if (!loaded) throw new Error('This deck no longer exists.');
   const plan = planRepair(loaded.questions, result);
-  await applyRepair(db, deckId, plan);
+  await applyRepair(db, deckId, plan, pages);
   return plan.updates.length + plan.additions.length;
 }

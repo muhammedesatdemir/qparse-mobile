@@ -39,8 +39,9 @@ export interface DeckSource {
   /** The on-device read left traces of shifted or lost text. */
   lowConfidence: boolean;
   suggestionDismissed: boolean;
-  /** A Smart Repair succeeded once; a deck is never repaired twice. */
-  repaired: boolean;
+  /** Question pages already covered by a successful repair; answer key pages are not listed. */
+  repairedQuestionPages: number[];
+  repairTurnsUsed: number;
 }
 
 export async function saveDeckSource(db: DatabaseClient, deckId: number, pages: SourcePages, lowConfidence = false): Promise<void> {
@@ -59,14 +60,19 @@ export async function getDeckSource(db: DatabaseClient, deckId: number): Promise
     key_pages: string;
     low_confidence: number;
     suggestion_dismissed: number;
-    repaired_at: string | null;
-  }>('SELECT question_pages, key_pages, low_confidence, suggestion_dismissed, repaired_at FROM deck_sources WHERE deck_id = ?', deckId);
+    repaired_question_pages: string;
+    repair_turns_used: number;
+  }>(
+    'SELECT question_pages, key_pages, low_confidence, suggestion_dismissed, repaired_question_pages, repair_turns_used FROM deck_sources WHERE deck_id = ?',
+    deckId,
+  );
   if (!row) return null;
   return {
     pages: { questions: JSON.parse(row.question_pages) as number[], answerKey: JSON.parse(row.key_pages) as number[] },
     lowConfidence: row.low_confidence === 1,
     suggestionDismissed: row.suggestion_dismissed === 1,
-    repaired: row.repaired_at !== null,
+    repairedQuestionPages: JSON.parse(row.repaired_question_pages) as number[],
+    repairTurnsUsed: row.repair_turns_used,
   };
 }
 
@@ -85,17 +91,24 @@ const recount = (db: DatabaseClient, deckId: number) =>
 const questionRows = (db: DatabaseClient, deckId: number) =>
   db.getAllAsync<QuestionRow>('SELECT * FROM questions WHERE deck_id = ? ORDER BY number', deckId);
 
-const markRepaired = (db: DatabaseClient, deckId: number) =>
-  db.runAsync('UPDATE deck_sources SET repaired_at = ? WHERE deck_id = ?', new Date().toISOString(), deckId);
+async function recordTurn(db: DatabaseClient, deckId: number, pages: number[]): Promise<void> {
+  const before = (await getDeckSource(db, deckId))?.repairedQuestionPages ?? [];
+  const covered = [...new Set([...before, ...pages])].sort((a, b) => a - b);
+  await db.runAsync(
+    'UPDATE deck_sources SET repaired_question_pages = ?, repair_turns_used = repair_turns_used + 1 WHERE deck_id = ?',
+    JSON.stringify(covered),
+    deckId,
+  );
+}
 
 /**
- * Records a successful repair: marks the deck repaired, and when there is something to change backs the
- * questions up and applies the plan. All in one transaction.
+ * Records a successful repair turn over `pages`, and when there is something to change backs the questions up
+ * and applies the plan. All in one transaction. Reverting restores questions, never the turn or the pages.
  */
-export async function applyRepair(db: DatabaseClient, deckId: number, plan: RepairPlan): Promise<void> {
+export async function applyRepair(db: DatabaseClient, deckId: number, plan: RepairPlan, pages: number[]): Promise<void> {
   await db.withTransactionAsync(async () => {
-    await markRepaired(db, deckId);
-    // Nothing to change: no backup, there would be nothing to go back to.
+    await recordTurn(db, deckId, pages);
+    // Nothing to change: no new backup, an earlier one still leads back.
     if (plan.updates.length + plan.additions.length === 0) return;
     await db.runAsync(
       'INSERT OR REPLACE INTO repair_backups (deck_id, questions, created_at) VALUES (?, ?, ?)',

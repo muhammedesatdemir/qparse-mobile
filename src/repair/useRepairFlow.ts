@@ -68,14 +68,14 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
   );
 
   const showDone = (deckId: number, scope: RepairScope, changed: number) => {
-    let message = t(changed > 0 ? 'repairDone' : 'repairNoChange');
-    if (scope.skippedPages > 0) {
-      message += `\n\n${t(scope.hasKey ? 'repairDoneLimit' : 'repairDoneLimitNoKey', { questionPages: scope.questionPages })}`;
-    }
+    const lines = [t(changed > 0 ? 'repairDone' : 'repairNoChange')];
+    if (scope.nextPages > 0) lines.push(t('repairNext', { remaining: scope.nextPages }));
+    if (scope.uncoveredPages > 0) lines.push(t('repairDoneUncovered', { remaining: scope.uncoveredPages }));
+    else if (scope.nextPages === 0) lines.push(t('repairDoneEdit'));
     dialog.show({
-      kind: scope.skippedPages > 0 ? 'warning' : 'info',
+      kind: scope.uncoveredPages > 0 ? 'warning' : 'info',
       title: t('repairTitle'),
-      message,
+      message: lines.join('\n\n'),
       actions:
         changed > 0
           ? [
@@ -87,7 +87,7 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
   };
 
   const run = async (deckId: number) => {
-    // Read again inside the lock: a deck repaired in the meantime must not cost another ad.
+    // Read again inside the lock: pages repaired in the meantime must not be sent, or cost an ad, again.
     const { offer, scope } = await readDeckRepair(deckId);
     if (!offer || !scope) return;
     const db = await getDatabase();
@@ -98,7 +98,7 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
       showAd: showRewardedAd,
       renderPages: () => renderSourcePages(deckId, scope.picks),
       request: (pages) => requestRepair(pages),
-      apply: (result) => applyResult(deckId, result),
+      apply: (result) => applyResult(deckId, result, scope.questionPages),
       onStage: setStage,
     });
     setStage(null);

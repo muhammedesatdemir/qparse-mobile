@@ -39,7 +39,7 @@ async function repair() {
     ],
     answerKey: [{ number: 1, answer: 'B', cancelled: false }],
   });
-  await applyRepair(db, deckId, plan);
+  await applyRepair(db, deckId, plan, [1, 2]);
 }
 
 describe('applyRepair and revertRepair', () => {
@@ -74,7 +74,7 @@ describe('applyRepair and revertRepair', () => {
     const first = (await load()).questions[0]!;
     const attemptId = await startAttempt(db, deckId, 'focus');
     await recordAnswer(db, attemptId, first.id, 'A');
-    await applyRepair(db, deckId, planRepair((await load()).questions, { questions: [], answerKey: [{ number: 1, answer: null, cancelled: true }] }));
+    await applyRepair(db, deckId, planRepair((await load()).questions, { questions: [], answerKey: [{ number: 1, answer: null, cancelled: true }] }), [1]);
     expect((await getAttemptAnswers(db, attemptId))[0]?.isCorrect).toBe(false);
   });
 
@@ -88,36 +88,57 @@ describe('applyRepair and revertRepair', () => {
   });
 });
 
-describe('one repair per deck', () => {
-  beforeEach(() => saveDeckSource(db, deckId, { questions: [1, 2], answerKey: [3] }, true));
+describe('repair turns', () => {
+  const state = async () => (await getDeckSource(db, deckId))!;
+  const nothing = { updates: [], additions: [] };
 
-  it('stays repaired, also after a revert', async () => {
-    expect(await getDeckSource(db, deckId)).toMatchObject({ repaired: false, lowConfidence: true, suggestionDismissed: false });
+  beforeEach(() => saveDeckSource(db, deckId, { questions: [1, 2, 3], answerKey: [4] }, true));
+
+  it('records the pages and turns of each success, which a revert does not return', async () => {
+    expect(await state()).toMatchObject({ repairedQuestionPages: [], repairTurnsUsed: 0, lowConfidence: true });
     await repair();
-    expect((await getDeckSource(db, deckId))?.repaired).toBe(true);
+    expect(await state()).toMatchObject({ repairedQuestionPages: [1, 2], repairTurnsUsed: 1 });
     await revertRepair(db, deckId);
-    expect((await getDeckSource(db, deckId))?.repaired).toBe(true);
+    expect(await state()).toMatchObject({ repairedQuestionPages: [1, 2], repairTurnsUsed: 1 });
   });
 
-  it('counts a repair that changed nothing, without leaving a backup', async () => {
-    await applyRepair(db, deckId, { updates: [], additions: [] });
-    expect((await getDeckSource(db, deckId))?.repaired).toBe(true);
+  it('reverts only the last turn', async () => {
+    await repair();
+    const afterFirst = await load();
+    const second = planRepair(afterFirst.questions, { questions: [], answerKey: [{ number: 2, answer: null, cancelled: true }] });
+    await applyRepair(db, deckId, second, [3]);
+    expect(await state()).toMatchObject({ repairedQuestionPages: [1, 2, 3], repairTurnsUsed: 2 });
+    await revertRepair(db, deckId);
+    expect(await load()).toEqual(afterFirst);
     expect(await hasRepairBackup(db, deckId)).toBe(false);
+  });
+
+  it('counts a turn that changed nothing, keeping the earlier way back', async () => {
+    await applyRepair(db, deckId, nothing, [1]);
+    expect(await hasRepairBackup(db, deckId)).toBe(false);
+    await repair();
+    await applyRepair(db, deckId, nothing, [3]);
+    expect((await state()).repairTurnsUsed).toBe(3);
+    expect(await hasRepairBackup(db, deckId)).toBe(true);
   });
 
   it('remembers a closed suggestion', async () => {
     await dismissRepairSuggestion(db, deckId);
-    expect((await getDeckSource(db, deckId))?.suggestionDismissed).toBe(true);
+    expect((await state()).suggestionDismissed).toBe(true);
   });
 
-  it('marks decks repaired before the upgrade from their backup', async () => {
+  it.each([
+    ['a short booklet', '[1,2]', '[3]', [1, 2]],
+    ['a long booklet', '[1,2,3,4,5,6,7]', '[8]', [1, 2, 3, 4, 5]],
+    ['a key under the last questions', '[1,2,3,4,5,6,7,8]', '[8]', [1, 2, 3, 4, 5]],
+  ])('counts one turn for %s repaired before the upgrade', async (_name, questions, keys, covered) => {
     const old = createMemoryClient();
     await migrate(old, 5);
     const id = await saveParsedExam(old, parseExam(standardExamPages()), 'x');
-    await old.runAsync("INSERT INTO deck_sources (deck_id, question_pages, key_pages) VALUES (?, '[1]', '[]')", id);
+    await old.runAsync('INSERT INTO deck_sources (deck_id, question_pages, key_pages) VALUES (?, ?, ?)', id, questions, keys);
     await old.runAsync("INSERT INTO repair_backups (deck_id, questions, created_at) VALUES (?, '[]', '2026-01-01')", id);
     await migrate(old);
-    expect((await getDeckSource(old, id))?.repaired).toBe(true);
+    expect(await getDeckSource(old, id)).toMatchObject({ repairedQuestionPages: covered, repairTurnsUsed: 1 });
   });
 });
 

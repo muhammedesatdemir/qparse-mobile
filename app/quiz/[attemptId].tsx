@@ -107,7 +107,7 @@ export default function QuizScreen() {
 
   const modal = (
     <>
-      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} onRepair={repair.start} />
+      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} onRepair={repair.start} repairContinues={repair.status.turnsUsed > 0} />
       <RepairFlowHost flow={repair.flow} />
     </>
   );

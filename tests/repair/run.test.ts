@@ -123,36 +123,52 @@ describe('runSmartRepair', () => {
 });
 
 describe('helpers', () => {
-  it('sends everything when it fits in six pages', () => {
+  const pagesOf = (scope: ReturnType<typeof pickRepairPages>) => scope.picks.map((p) => p.page);
+  const range = (to: number) => Array.from({ length: to }, (_, i) => i + 1);
+
+  it('sends everything in one turn when it fits in six pages', () => {
     expect(pickRepairPages({ questions: [1, 2], answerKey: [3] })).toEqual({
       picks: [
         { page: 1, kind: 'questions' },
         { page: 2, kind: 'questions' },
         { page: 3, kind: 'answerKey' },
       ],
-      totalPages: 3,
-      questionPages: 2,
-      skippedPages: 0,
-      hasKey: true,
+      questionPages: [1, 2],
+      nextPages: 0,
+      uncoveredPages: 0,
     });
     // A key printed under the last questions is not sent twice.
     expect(pickRepairPages({ questions: [1, 2], answerKey: [2] }).picks).toHaveLength(2);
   });
 
-  it('leaves out the last question pages of a long booklet but keeps the key', () => {
-    const scope = pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7], answerKey: [20] });
-    expect(scope.picks.map((p) => p.page)).toEqual([1, 2, 3, 4, 5, 20]);
-    expect(scope).toMatchObject({ totalPages: 8, questionPages: 5, skippedPages: 2, hasKey: true });
+  it('splits a long booklet into two turns with the key each time', () => {
+    const source = { questions: range(7), answerKey: [8] };
+    const first = pickRepairPages(source);
+    expect(pagesOf(first)).toEqual([1, 2, 3, 4, 5, 8]);
+    expect(first).toMatchObject({ questionPages: [1, 2, 3, 4, 5], nextPages: 2, uncoveredPages: 0 });
+    const second = pickRepairPages(source, first.questionPages, 1);
+    expect(pagesOf(second)).toEqual([6, 7, 8]);
+    expect(second).toMatchObject({ questionPages: [6, 7], nextPages: 0, uncoveredPages: 0 });
   });
 
-  it('keeps a key that sits on a question page beyond the limit', () => {
-    const scope = pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7, 8], answerKey: [8] });
-    expect(scope.picks.map((p) => [p.page, p.kind])).toContainEqual([8, 'answerKey']);
-    expect(scope).toMatchObject({ totalPages: 8, questionPages: 5, skippedPages: 2, hasKey: true });
+  it('covers a page shared with the key once its turn has come', () => {
+    const source = { questions: range(8), answerKey: [8] };
+    const first = pickRepairPages(source);
+    expect(first.picks.at(-1)).toEqual({ page: 8, kind: 'answerKey' });
+    expect(first).toMatchObject({ questionPages: [1, 2, 3, 4, 5], nextPages: 3 });
+    const second = pickRepairPages(source, first.questionPages, 1);
+    expect(pagesOf(second)).toEqual([6, 7, 8]);
+    expect(second.questionPages).toEqual([6, 7, 8]);
   });
 
-  it('reports a long booklet without a key', () => {
-    expect(pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7], answerKey: [] })).toMatchObject({ questionPages: 6, skippedPages: 1, hasKey: false });
+  it('tells what two turns cannot reach', () => {
+    const source = { questions: range(14), answerKey: [15] };
+    expect(pickRepairPages(source)).toMatchObject({ nextPages: 5, uncoveredPages: 4 });
+    expect(pickRepairPages(source, range(5), 1)).toMatchObject({ questionPages: [6, 7, 8, 9, 10], nextPages: 0, uncoveredPages: 4 });
+  });
+
+  it('uses all six slots without a key', () => {
+    expect(pickRepairPages({ questions: range(7), answerKey: [] })).toMatchObject({ questionPages: range(6), nextPages: 1 });
   });
 
   it('formats the local day', () => {

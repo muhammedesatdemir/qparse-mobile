@@ -18,18 +18,20 @@ interface EditQuestionModalProps {
   onSaved: () => void;
   /** Present only while the deck can still be repaired: offers fixing everything at once. */
   onRepair?: () => void;
+  /** A turn was already used: the strip speaks of the remaining pages. */
+  repairContinues?: boolean;
 }
 
 /** Quick fix for parser mistakes: text, options, correct option, solution, cancelled flag. */
-export function EditQuestionModal({ question, onClose, onSaved, onRepair }: EditQuestionModalProps) {
+export function EditQuestionModal({ question, onClose, onSaved, onRepair, repairContinues }: EditQuestionModalProps) {
   return (
     <Modal visible={question !== null} animationType="slide" onRequestClose={onClose}>
-      {question ? <EditForm key={question.id} question={question} onClose={onClose} onSaved={onSaved} onRepair={onRepair} /> : null}
+      {question ? <EditForm key={question.id} question={question} onClose={onClose} onSaved={onSaved} onRepair={onRepair} repairContinues={repairContinues} /> : null}
     </Modal>
   );
 }
 
-function EditForm({ question, onClose, onSaved, onRepair }: EditQuestionModalProps & { question: StoredQuestion }) {
+function EditForm({ question, onClose, onSaved, onRepair, repairContinues }: EditQuestionModalProps & { question: StoredQuestion }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const dialog = useDialog();
@@ -71,7 +73,7 @@ function EditForm({ question, onClose, onSaved, onRepair }: EditQuestionModalPro
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {onRepair ? (
           <RepairStrip
-            text={t('repairEditStrip')}
+            text={t(repairContinues ? 'repairEditContinue' : 'repairEditStrip')}
             onPress={() => {
               onClose();
               onRepair();

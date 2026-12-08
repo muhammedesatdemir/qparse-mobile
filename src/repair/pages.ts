@@ -1,41 +1,51 @@
 import type { SourcePages } from '../core/parser/types';
-import { MAX_KEY_PAGES, MAX_REPAIR_PAGES } from '../config/aiRepair';
+import { MAX_KEY_PAGES, MAX_REPAIR_PAGES, MAX_REPAIR_TURNS } from '../config/aiRepair';
 
 export interface PagePick {
   page: number;
   kind: 'questions' | 'answerKey';
 }
 
+/** What one repair turn sends, and what is left after it. */
 export interface RepairScope {
+  /** Everything sent, in the order it is sent. */
   picks: PagePick[];
-  /** Pages of the booklet and its answer key together. */
-  totalPages: number;
-  /** Question pages sent. */
-  questionPages: number;
-  /** Question pages left out because of the page limit; 0 when everything is sent. */
-  skippedPages: number;
-  hasKey: boolean;
+  /** Question pages this turn covers; they are recorded as repaired when it succeeds. */
+  questionPages: number[];
+  /** Question pages a following turn can take. */
+  nextPages: number;
+  /** Question pages no turn will reach. */
+  uncoveredPages: number;
 }
 
 /**
- * The pages sent for repair, in order. When they do not all fit, the answer key is kept (also one printed on the
- * last question page) and the last question pages are left out.
+ * One batch: the answer key goes along every time, the free slots go to the next question pages. A page holding
+ * both questions and the key counts as a question page only once all pages before it have had their turn.
  */
-export function pickRepairPages(source: SourcePages): RepairScope {
-  const totalPages = new Set([...source.questions, ...source.answerKey]).size;
-  const fits = totalPages <= MAX_REPAIR_PAGES;
-  const keys = fits ? source.answerKey.filter((page) => !source.questions.includes(page)) : source.answerKey.slice(0, MAX_KEY_PAGES);
-  const questions = fits ? source.questions : source.questions.filter((page) => !keys.includes(page)).slice(0, MAX_REPAIR_PAGES - keys.length);
-  const picks = [
-    ...questions.map((page): PagePick => ({ page, kind: 'questions' })),
-    ...keys.map((page): PagePick => ({ page, kind: 'answerKey' })),
-  ];
-  const sent = new Set(picks.map((pick) => pick.page));
+function batch(source: SourcePages, pending: number[]) {
+  const all = new Set([...pending, ...source.answerKey]);
+  const keys = all.size <= MAX_REPAIR_PAGES ? source.answerKey : source.answerKey.slice(0, MAX_KEY_PAGES);
+  const others = pending.filter((page) => !keys.includes(page));
+  const taken = others.slice(0, MAX_REPAIR_PAGES - keys.length);
+  const shared = taken.length === others.length ? pending.filter((page) => keys.includes(page)) : [];
+  return { keys, questionPages: [...taken, ...shared] };
+}
+
+export const pendingPages = (source: SourcePages, repaired: number[]): number[] =>
+  source.questions.filter((page) => !repaired.includes(page));
+
+export function pickRepairPages(source: SourcePages, repaired: number[] = [], turnsUsed = 0): RepairScope {
+  const pending = pendingPages(source, repaired);
+  const { keys, questionPages } = batch(source, pending);
+  const left = pending.filter((page) => !questionPages.includes(page));
+  const nextPages = turnsUsed + 1 < MAX_REPAIR_TURNS ? batch(source, left).questionPages.length : 0;
   return {
-    picks,
-    totalPages,
-    questionPages: questions.length,
-    skippedPages: source.questions.filter((page) => !sent.has(page)).length,
-    hasKey: source.answerKey.some((page) => sent.has(page)),
+    picks: [
+      ...questionPages.map((page): PagePick => ({ page, kind: 'questions' })),
+      ...keys.filter((page) => !questionPages.includes(page)).map((page): PagePick => ({ page, kind: 'answerKey' })),
+    ],
+    questionPages,
+    nextPages,
+    uncoveredPages: left.length - nextPages,
   };
 }

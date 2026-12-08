@@ -216,7 +216,7 @@ describe('v1 -> v2 migration and explanations', () => {
     await migrate(old); // idempotent
 
     expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBe(7);
     const stored = (await getDeckWithQuestions(old, 1))!.questions[0];
     expect(stored).toMatchObject({ text: 'Old stem?', correctOption: 'A', explanation: null });
   });
