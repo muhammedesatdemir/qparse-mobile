@@ -41,6 +41,7 @@ export async function showRewardedAd(): Promise<AdOutcome> {
       const finish = (outcome: AdOutcome) => {
         clearTimeout(timer);
         subscriptions.forEach((unsubscribe) => unsubscribe());
+        ad.destroy(); // one ad per tap: nothing is preloaded or retried in the background
         resolve(outcome);
       };
       const timer = setTimeout(() => finish('unavailable'), AD_LOAD_TIMEOUT_MS);

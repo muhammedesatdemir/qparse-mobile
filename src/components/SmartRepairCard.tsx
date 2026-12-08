@@ -15,6 +15,8 @@ const OFFERS: Record<RepairOffer, { message: MessageKey; action: MessageKey; ico
 };
 
 /** Optional offer above the question list; nothing is sent or shown until the user presses its button. */
+export const hasRepairCard = ({ availability }: SmartRepair): boolean => !!availability && (availability.offer !== null || availability.canRevert);
+
 export function SmartRepairCard({ repair }: { repair: SmartRepair }) {
   const { t } = useI18n();
   const { availability, running, start, confirmRevert } = repair;
@@ -48,7 +50,7 @@ export function SmartRepairCard({ repair }: { repair: SmartRepair }) {
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.accentSoft, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accentBorder, padding: space.lg, gap: space.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  title: { fontSize: font.body, fontWeight: '700', color: colors.accent },
+  title: { flexShrink: 1, fontSize: font.body, fontWeight: '700', color: colors.accent },
   message: { fontSize: font.body, lineHeight: 22, color: colors.text },
   small: { fontSize: font.small, color: colors.muted },
   footnote: { fontSize: font.small - 1, lineHeight: 17, color: colors.faint },

@@ -1,5 +1,5 @@
 /** Connects the repair rules to the device: storage, page rendering, ads, the Worker and dialogs. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDialog } from '../components/AppDialog';
 import { isWorkerConfigured } from '../config/aiRepair';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -10,6 +10,7 @@ import { localDay, offerFor } from './access';
 import type { RepairOffer } from './access';
 import { showRewardedAd } from './ads';
 import { requestRepair } from './client';
+import { singleFlight } from './lock';
 import { planRepair } from './merge';
 import { pickRepairPages } from './pages';
 import type { PagePick } from './pages';
@@ -50,7 +51,6 @@ export function useSmartRepair(deckId: number, onChanged: () => Promise<void>) {
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [stage, setStage] = useState<RepairStage | null>(null);
   const [running, setRunning] = useState(false);
-  const lock = useRef(false);
 
   const refresh = useCallback(async () => setAvailability(await readAvailability(deckId)), [deckId]);
 
@@ -64,9 +64,11 @@ export function useSmartRepair(deckId: number, onChanged: () => Promise<void>) {
   );
 
   const revertNow = useCallback(async () => {
-    await revertRepair(await getDatabase(), deckId);
-    await onChanged();
-    await refresh();
+    await singleFlight(async () => {
+      await revertRepair(await getDatabase(), deckId);
+      await onChanged();
+      await refresh();
+    });
   }, [deckId, onChanged, refresh]);
 
   const confirmRevert = useCallback(
@@ -123,16 +125,18 @@ export function useSmartRepair(deckId: number, onChanged: () => Promise<void>) {
 
   const start = () => {
     const picks = availability?.picks ?? [];
-    if (lock.current || picks.length === 0) return;
-    lock.current = true;
-    setRunning(true);
-    run(picks)
-      .catch(report)
-      .finally(() => {
-        lock.current = false;
+    if (picks.length === 0) return;
+    void singleFlight(async () => {
+      setRunning(true);
+      try {
+        await run(picks);
+      } catch (error) {
+        report(error);
+      } finally {
         setRunning(false);
         setStage(null);
-      });
+      }
+    });
   };
 
   return { availability, stage, running, start, confirmRevert };

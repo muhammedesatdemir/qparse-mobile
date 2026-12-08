@@ -271,3 +271,17 @@ describe('attempt styles and score lists', () => {
     expect(await getAttempt(old, 1)).toMatchObject({ style: 'practice' });
   });
 });
+
+describe('clearing the correct option of an answered question', () => {
+  it('stores it and counts the recorded answer as not correct', async () => {
+    const deckId = await saveStandardDeck();
+    const first = (await getDeckWithQuestions(db, deckId))!.questions[0]!;
+    const attemptId = await startAttempt(db, deckId, 'focus');
+    expect(await recordAnswer(db, attemptId, first.id, 'A')).toBe(true);
+
+    await updateQuestion(db, first.id, { correctOption: null });
+
+    expect((await getDeckWithQuestions(db, deckId))!.questions[0]?.correctOption).toBeNull();
+    expect((await getAttemptAnswers(db, attemptId))[0]).toMatchObject({ selectedOption: 'A', isCorrect: false });
+  });
+});

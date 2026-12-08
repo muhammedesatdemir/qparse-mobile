@@ -2,7 +2,7 @@
 
 Turn your own two-column exam PDFs into interactive, resettable quizzes. On-device and offline, with an optional cloud Smart Repair.
 
-> Status: v1.0.0. Android release; on-device OCR for scanned PDFs on native builds.
+> Status: v1.1.0. Android release; on-device OCR for scanned PDFs on native builds.
 
 ## What it does
 

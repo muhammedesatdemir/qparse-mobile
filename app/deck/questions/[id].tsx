@@ -9,7 +9,7 @@ import { EditQuestionModal } from '../../../src/components/EditQuestionModal';
 import { QuestionCard } from '../../../src/components/QuestionCard';
 import { Screen } from '../../../src/components/Screen';
 import { RepairProgressModal } from '../../../src/components/RepairProgressModal';
-import { SmartRepairCard } from '../../../src/components/SmartRepairCard';
+import { SmartRepairCard, hasRepairCard } from '../../../src/components/SmartRepairCard';
 import { TopBar } from '../../../src/components/TopBar';
 import { getDatabase, getDeckWithQuestions } from '../../../src/storage';
 import type { Deck, StoredQuestion } from '../../../src/storage';
@@ -45,7 +45,7 @@ export default function ReviewQuestions() {
         data={data?.questions ?? []}
         keyExtractor={(question) => String(question.id)}
         contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
-        ListHeaderComponent={<SmartRepairCard repair={repair} />}
+        ListHeaderComponent={hasRepairCard(repair) ? <SmartRepairCard repair={repair} /> : undefined}
         renderItem={({ item }) => <QuestionCard question={item} selected={null} reveal onEdit={setEditing} />}
       />
       <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} />

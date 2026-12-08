@@ -3,8 +3,13 @@ import { INSTRUCTIONS, REPAIR_SCHEMA } from './schema';
 
 export const MODEL = 'gpt-6-luna';
 const ENDPOINT = 'https://api.openai.com/v1/responses';
-/** Upper bound of the bill for one request. Six dense pages need well under half of it. */
-const MAX_OUTPUT_TOKENS = 24_000;
+/**
+ * Upper bound of the bill for one request. A transcription is long: dozens of questions need several thousand
+ * tokens, and a cut-off answer is useless, so the cap leaves room for six dense pages.
+ */
+export const MAX_OUTPUT_TOKENS = 16_000;
+/** The whole upstream call, body included. */
+export const UPSTREAM_TIMEOUT_MS = 45_000;
 
 /** Responses API request. `store: false` keeps OpenAI from saving it as retrievable application state. */
 export function buildOpenAiRequest(pages: RepairPage[]) {
@@ -15,7 +20,8 @@ export function buildOpenAiRequest(pages: RepairPage[]) {
   return {
     model: MODEL,
     store: false,
-    reasoning: { effort: 'low' },
+    // Plain transcription: no reasoning tokens, so the answer arrives within the timeout.
+    reasoning: { effort: 'none' },
     max_output_tokens: MAX_OUTPUT_TOKENS,
     instructions: INSTRUCTIONS,
     input: [{ role: 'user', content }],
@@ -47,10 +53,11 @@ export function readOutput(body: unknown): { questions: unknown[]; answerKey: un
   }
 }
 
-export function callOpenAi(apiKey: string, pages: RepairPage[], fetchImpl: typeof fetch): Promise<Response> {
+export function callOpenAi(apiKey: string, pages: RepairPage[], fetchImpl: typeof fetch, signal: AbortSignal): Promise<Response> {
   return fetchImpl(ENDPOINT, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(buildOpenAiRequest(pages)),
+    signal,
   });
 }

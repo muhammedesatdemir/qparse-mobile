@@ -2,7 +2,8 @@
 export const MAX_PAGES = 6;
 /** A ~1300px JPEG at quality 78 is far below this; anything bigger did not come from the app. */
 export const MAX_IMAGE_CHARS = 1_500_000;
-export const MAX_BODY_BYTES = MAX_PAGES * MAX_IMAGE_CHARS + 10_000;
+/** Whole request. Six pages from the app are normally well under it. */
+export const MAX_BODY_BYTES = 4.5 * 1024 * 1024;
 
 export interface RepairPage {
   kind: 'questions' | 'answerKey';

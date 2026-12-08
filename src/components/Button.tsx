@@ -34,7 +34,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
       style={({ pressed }) => [styles.base, { backgroundColor: bg, borderColor: border }, flex && styles.flex, (disabled || loading) && styles.disabled, pressed && pressedFeel]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Ionicons name={icon} size={20} color={fg} /> : null}
-      <Text style={[styles.title, { color: fg }]} numberOfLines={2}>{title}</Text>
+      <Text style={[styles.title, { color: fg }]} numberOfLines={3}>{title}</Text>
     </Pressable>
   );
 }

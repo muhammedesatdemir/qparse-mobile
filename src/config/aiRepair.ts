@@ -1,9 +1,10 @@
 /** Smart Repair settings. Nothing here is secret: the OpenAI key lives only in the Worker. */
 
-/** Set this to the URL printed by `wrangler deploy`. Until then the repair card stays hidden. */
-export const WORKER_URL = 'https://qslice-repair.YOUR-SUBDOMAIN.workers.dev';
+/** The URL printed by `wrangler deploy`. The repair card stays hidden unless it is an `https://` address. */
+export const WORKER_URL = 'https://qslice-repair.muhammedsatdemir02.workers.dev';
 
-export const isWorkerConfigured = (url: string = WORKER_URL): boolean => !url.includes('YOUR-SUBDOMAIN');
+/** Pages must never travel unencrypted. */
+export const isWorkerConfigured = (url: string = WORKER_URL): boolean => url.startsWith('https://');
 
 export const CLIENT_HEADER = { 'X-App-Client': 'qslice-mobile' } as const;
 

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, space } from '../theme/tokens';
 import { Button } from './Button';
@@ -50,6 +50,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const actions = options?.actions ?? [{ label: t('ok'), tone: 'primary' as const }];
   const close = () => setOptions(null);
   const look = looks[options?.kind ?? 'info'];
+  const { width, fontScale } = useWindowDimensions();
+  // Side by side only when both labels have room: narrow screens and large system fonts stack them.
+  const stacked = actions.length > 2 || (actions.length === 2 && (width < 380 || fontScale > 1.15));
 
   return (
     <DialogContext.Provider value={api}>
@@ -66,13 +69,13 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 <Text style={styles.message}>{options.message}</Text>
               </ScrollView>
             ) : null}
-            <View style={actions.length > 2 ? styles.column : styles.row}>
+            <View style={stacked ? styles.column : styles.row}>
               {actions.map((action) => (
                 <Button
                   key={action.label}
                   title={action.label}
                   variant={action.tone ?? 'secondary'}
-                  flex={actions.length <= 2}
+                  flex={!stacked}
                   onPress={() => {
                     close();
                     action.onPress?.();
@@ -95,10 +98,10 @@ export function useDialog(): DialogApi {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(24,24,27,0.5)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  card: { width: '100%', maxWidth: 400, backgroundColor: '#FFFFFF', borderRadius: 20, padding: space.xl, alignItems: 'center', gap: space.md },
+  card: { width: '100%', maxWidth: 400, maxHeight: '100%', backgroundColor: '#FFFFFF', borderRadius: 20, padding: space.xl, alignItems: 'center', gap: space.md },
   iconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: font.heading, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  messageBox: { maxHeight: 240, alignSelf: 'stretch', flexGrow: 0 },
+  messageBox: { maxHeight: 240, alignSelf: 'stretch', flexGrow: 0, flexShrink: 1 },
   message: { fontSize: font.body, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   row: { flexDirection: 'row', gap: space.md, alignSelf: 'stretch', marginTop: space.sm },
   column: { gap: space.sm, alignSelf: 'stretch', marginTop: space.sm },

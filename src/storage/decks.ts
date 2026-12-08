@@ -164,7 +164,8 @@ export async function updateQuestion(
     // A corrected key also corrects the verdicts already recorded for this question.
     if (correctOption !== current.correctOption) {
       await db.runAsync(
-        'UPDATE attempt_answers SET is_correct = (selected_option = ?) WHERE question_id = ?',
+        // Without a correct option the comparison is NULL, which the column rejects: nothing counts as correct.
+        'UPDATE attempt_answers SET is_correct = COALESCE(selected_option = ?, 0) WHERE question_id = ?',
         correctOption,
         questionId,
       );

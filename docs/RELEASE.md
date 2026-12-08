@@ -10,8 +10,8 @@ npx wrangler secret put OPENAI_API_KEY   # paste the key at the prompt; never wr
 npx wrangler deploy                      # prints https://qslice-repair.<subdomain>.workers.dev
 ```
 
-Put that URL into `WORKER_URL` in `src/config/aiRepair.ts` before building the app; until then the repair card is
-hidden. Set a monthly budget on the OpenAI project: the client header is not a secret and the rate limit only slows abuse.
+`WORKER_URL` in `src/config/aiRepair.ts` must hold that `https://` URL. Run `npx wrangler deploy` again after every
+change under `worker/`. Set a monthly budget on the OpenAI project: the client header is not a secret and the rate limit only slows abuse.
 
 ## Build
 

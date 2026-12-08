@@ -3,14 +3,17 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { handleRequest } from '../../worker/src/index';
 import type { Env } from '../../worker/src/index';
-import { MAX_PAGES } from '../../worker/src/request';
+import { MAX_OUTPUT_TOKENS, UPSTREAM_TIMEOUT_MS } from '../../worker/src/openai';
+import { MAX_BODY_BYTES, MAX_PAGES } from '../../worker/src/request';
 import { REPAIR_SCHEMA } from '../../worker/src/schema';
-import { MAX_REPAIR_PAGES, REWARDED_AD_UNIT_ID } from '../../src/config/aiRepair';
+import { MAX_REPAIR_PAGES, REWARDED_AD_UNIT_ID, WORKER_URL, isWorkerConfigured } from '../../src/config/aiRepair';
 
 const page = { kind: 'questions', image: '/9j/4AAQ' };
 const env = (allowed = true): Env => ({ OPENAI_API_KEY: 'test-key', RATE_LIMITER: { limit: async () => ({ success: allowed }) } });
 
-const request = (body: unknown = { pages: [page] }, headers: Record<string, string> = { 'X-App-Client': 'qslice-mobile' }, path = '/repair') =>
+const APP_HEADERS = { 'X-App-Client': 'qslice-mobile', 'Content-Type': 'application/json' };
+
+const request = (body: unknown = { pages: [page] }, headers: Record<string, string> = APP_HEADERS, path = '/repair') =>
   new Request(`https://worker.invalid${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
 
 const answer = { questions: [], answerKey: [{ number: 1, answer: 'C', cancelled: false }] };
@@ -47,6 +50,7 @@ describe('POST /repair', () => {
     expect(url).toBe('https://api.openai.com/v1/responses');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer test-key' });
     const sent = JSON.parse(String(init?.body));
+    expect(sent.max_output_tokens).toBe(MAX_OUTPUT_TOKENS);
     expect(sent).toMatchObject({ model: 'gpt-6-luna', store: false, text: { format: { type: 'json_schema', strict: true } } });
     expect(sent.input[0].content[1]).toMatchObject({ type: 'input_image', image_url: 'data:image/jpeg;base64,/9j/4AAQ' });
   });
@@ -70,6 +74,30 @@ describe('POST /repair', () => {
     expect((await call(request(), down as never)).body).toEqual({ error: 'AI_TEMPORARILY_UNAVAILABLE' });
   });
 
+  it('gives up after 45 seconds and reports it as temporary', async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = vi.fn(
+        (_url: unknown, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          }),
+      );
+      const pending = call(request(), hanging);
+      await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS);
+      const result = await pending;
+      expect([result.status, result.body]).toEqual([503, { error: 'AI_TEMPORARILY_UNAVAILABLE' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a body over 4.5 MB with 413', async () => {
+    const result = await call(request({ pages: [page], padding: 'x'.repeat(MAX_BODY_BYTES) }));
+    expect(result.status).toBe(413);
+    expect(result.upstream).not.toHaveBeenCalled();
+  });
+
   it('rejects truncated or malformed model output', async () => {
     expect((await call(request(), openAi({ ...completed, status: 'incomplete' }))).body).toEqual({ error: 'AI_FAILED' });
     const garbled = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: '{"questions":' }] }] };
@@ -81,7 +109,8 @@ describe('POST /repair', () => {
     ['no pages', request({ pages: [] }), 400, 'INVALID_REQUEST'],
     ['a non-JPEG image', request({ pages: [{ ...page, image: 'iVBORw0KGgo' }] }), 400, 'INVALID_REQUEST'],
     ['an unknown page kind', request({ pages: [{ ...page, kind: 'x' }] }), 400, 'INVALID_REQUEST'],
-    ['a missing client header', request(undefined, {}), 403, 'FORBIDDEN'],
+    ['a missing client header', request(undefined, { 'Content-Type': 'application/json' }), 403, 'FORBIDDEN'],
+    ['a non-JSON content type', request(undefined, { ...APP_HEADERS, 'Content-Type': 'text/plain' }), 415, 'INVALID_REQUEST'],
     ['another path', request(undefined, undefined, '/other'), 404, 'NOT_FOUND'],
   ])('refuses %s without calling OpenAI', async (_name, req, status, error) => {
     const result = await call(req);
@@ -98,6 +127,11 @@ describe('POST /repair', () => {
 
 describe('configuration', () => {
   const root = join(__dirname, '../..');
+
+  it('only ever talks to the Worker over https', () => {
+    expect(isWorkerConfigured(WORKER_URL)).toBe(true);
+    expect(isWorkerConfigured('http://insecure.invalid')).toBe(false);
+  });
 
   it('keeps app and Worker page limits equal', () => expect(MAX_REPAIR_PAGES).toBe(MAX_PAGES));
 
