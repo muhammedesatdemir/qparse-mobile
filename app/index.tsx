@@ -18,7 +18,7 @@ import { BottomBar, Screen } from '../src/components/Screen';
 import { WelcomeView } from '../src/components/WelcomeView';
 import { useI18n } from '../src/i18n/LocaleProvider';
 import { importErrorMessage, importPdf } from '../src/pdf/importPdf';
-import type { PageRange } from '../src/pdf/importPdf';
+import type { PageRange, SectionChoice } from '../src/pdf/importPdf';
 import { usePdfExtractor } from '../src/pdf/PdfBridge';
 import { deleteSource } from '../src/pdf/sourceStore';
 import { readDeckRepair } from '../src/repair/deckStore';
@@ -116,6 +116,27 @@ export default function Library() {
     }
   };
 
+  /** Several tests in one PDF. The spinner is hidden while the user chooses; the back button cancels. */
+  const chooseSections = (count: number) =>
+    new Promise<SectionChoice | null>((resolve) => {
+      setImporting(false);
+      const pick = (choice: SectionChoice) => () => {
+        setImporting(true);
+        resolve(choice);
+      };
+      dialog.show({
+        kind: 'info',
+        title: t('sectionsTitle'),
+        message: t('sectionsBody', { count }),
+        actions: [
+          { label: t('sectionsFirst'), tone: 'primary', onPress: pick('first') },
+          { label: t('sectionsAll', { count }), tone: 'secondary', onPress: pick('all') },
+          { label: t('cancel'), tone: 'secondary', onPress: () => resolve(null) },
+        ],
+        onDismiss: () => resolve(null),
+      });
+    });
+
   const onImport = () =>
     guard(t('importFailed'), async () => {
       const result = await importPdf(await getDatabase(), extract, {
@@ -130,10 +151,13 @@ export default function Library() {
           setImporting(true);
           setOcrProgress({ current, total });
         },
+        chooseSections,
       });
       if (!result) return;
       await markWelcomeSeen();
-      await openQuiz(result.deckId, { imported: true });
+      // Several new decks: stay in the library, where all of them are listed.
+      if (result.deckCount > 1) await refresh();
+      else await openQuiz(result.deckId, { imported: true });
     });
 
   const onSample = () =>

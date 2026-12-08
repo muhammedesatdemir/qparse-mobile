@@ -1,5 +1,5 @@
 import type { SourcePages } from '../core/parser/types';
-import { MAX_KEY_PAGES, MAX_REPAIR_PAGES, MAX_REPAIR_TURNS } from '../config/aiRepair';
+import { MAX_KEY_PAGES, MAX_REPAIR_PAGES, MAX_REPAIR_TURNS, MIN_REPAIR_TURNS, QUESTION_PAGES_PER_TURN } from '../config/aiRepair';
 
 export interface PagePick {
   page: number;
@@ -12,7 +12,7 @@ export interface RepairScope {
   picks: PagePick[];
   /** Question pages this turn covers; they are recorded as repaired when it succeeds. */
   questionPages: number[];
-  /** Question pages a following turn can take. */
+  /** Question pages the following turns can still take. */
   nextPages: number;
   /** Question pages no turn will reach. */
   uncoveredPages: number;
@@ -34,18 +34,26 @@ function batch(source: SourcePages, pending: number[]) {
 export const pendingPages = (source: SourcePages, repaired: number[]): number[] =>
   source.questions.filter((page) => !repaired.includes(page));
 
+/** Turns a deck with this many question pages gets in total. */
+export const maxRepairTurns = (questionPages: number): number =>
+  Math.min(MAX_REPAIR_TURNS, Math.max(MIN_REPAIR_TURNS, Math.ceil(questionPages / QUESTION_PAGES_PER_TURN)));
+
 export function pickRepairPages(source: SourcePages, repaired: number[] = [], turnsUsed = 0): RepairScope {
   const pending = pendingPages(source, repaired);
   const { keys, questionPages } = batch(source, pending);
-  const left = pending.filter((page) => !questionPages.includes(page));
-  const nextPages = turnsUsed + 1 < MAX_REPAIR_TURNS ? batch(source, left).questionPages.length : 0;
+  const afterThis = pending.filter((page) => !questionPages.includes(page));
+  let left = afterThis;
+  for (let turn = turnsUsed + 1; turn < maxRepairTurns(source.questions.length) && left.length > 0; turn++) {
+    const taken = batch(source, left).questionPages;
+    left = left.filter((page) => !taken.includes(page));
+  }
   return {
     picks: [
       ...questionPages.map((page): PagePick => ({ page, kind: 'questions' })),
       ...keys.filter((page) => !questionPages.includes(page)).map((page): PagePick => ({ page, kind: 'answerKey' })),
     ],
     questionPages,
-    nextPages,
-    uncoveredPages: left.length - nextPages,
+    nextPages: afterThis.length - left.length,
+    uncoveredPages: left.length,
   };
 }

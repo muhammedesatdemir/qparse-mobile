@@ -14,6 +14,7 @@ import { showRewardedAd } from './ads';
 import { requestRepair } from './client';
 import { applyResult, readDeckRepair } from './deckStore';
 import { singleFlight } from './lock';
+import { isOnline } from './online';
 import type { RepairScope } from './pages';
 import { runSmartRepair } from './run';
 import type { RepairStage } from './run';
@@ -96,6 +97,7 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
       readAccess: () => getRepairAccess(db),
       writeAccess: (state) => setRepairAccess(db, state),
       showAd: showRewardedAd,
+      isOnline: () => isOnline(),
       renderPages: () => renderSourcePages(deckId, scope.picks),
       request: (pages) => requestRepair(pages),
       apply: (result) => applyResult(deckId, result, scope.questionPages),
@@ -106,6 +108,8 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
 
     if (outcome.status === 'done') {
       showDone(deckId, scope, outcome.changed);
+    } else if (outcome.status === 'offline') {
+      dialog.show({ kind: 'warning', title: t('repairOfflineTitle'), message: t('repairOfflineBody') });
     } else if (outcome.status === 'busy') {
       dialog.show({ kind: 'warning', title: t('repairBusyTitle'), message: t('repairBusyBody') });
     } else if (outcome.status === 'failed') {

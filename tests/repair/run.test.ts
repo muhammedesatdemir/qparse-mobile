@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { localDay } from '../../src/repair/access';
 import { requestRepair } from '../../src/repair/client';
-import { pickRepairPages } from '../../src/repair/pages';
+import { isOnline } from '../../src/repair/online';
+import { maxRepairTurns, pickRepairPages } from '../../src/repair/pages';
 import { runSmartRepair } from '../../src/repair/run';
 import type { AdOutcome, RepairDeps } from '../../src/repair/run';
 import type { RepairAccessState } from '../../src/storage/repairs';
@@ -19,7 +20,7 @@ const busy = reply({ error: 'AI_TEMPORARILY_UNAVAILABLE' }, 503);
 const FRESH: RepairAccessState = { freeSmartRepairUsed: false, smartRepairCredits: 0, lastFallbackDay: null };
 const USED: RepairAccessState = { ...FRESH, freeSmartRepairUsed: true };
 
-function setup(initial: RepairAccessState, fetchImpl: typeof fetch = reply(GOOD), ad: AdOutcome = 'earned') {
+function setup(initial: RepairAccessState, fetchImpl: typeof fetch = reply(GOOD), ad: AdOutcome = 'earned', online = true) {
   const store = { state: initial };
   const showAd = vi.fn(async () => ad);
   const apply = vi.fn(async () => 1);
@@ -30,6 +31,7 @@ function setup(initial: RepairAccessState, fetchImpl: typeof fetch = reply(GOOD)
       store.state = state;
     },
     showAd,
+    isOnline: async () => online,
     renderPages: async () => PAGES,
     request: (pages) => requestRepair(pages, fetchImpl, URL),
     apply,
@@ -61,6 +63,24 @@ describe('requestRepair', () => {
   });
 });
 
+describe('isOnline', () => {
+  it('takes any HTTP answer as a connection and sends nothing', async () => {
+    const spy = vi.fn(reply({ error: 'METHOD_NOT_ALLOWED' }, 405));
+    expect(await isOnline(spy as typeof fetch, URL)).toBe(true);
+    expect(spy.mock.calls[0]?.[1]).toMatchObject({ method: 'HEAD' });
+    expect(spy.mock.calls[0]?.[1]?.body).toBeUndefined();
+  });
+
+  it('is false when the request fails or takes more than three seconds', async () => {
+    expect(await isOnline(offline, URL)).toBe(false);
+    vi.useFakeTimers();
+    const hanging = isOnline((() => new Promise<Response>(() => undefined)) as typeof fetch, URL);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await hanging).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
 describe('runSmartRepair', () => {
   it('runs the first repair without an ad and marks it used only on success', async () => {
     const { deps, store, showAd } = setup(FRESH);
@@ -70,11 +90,11 @@ describe('runSmartRepair', () => {
   });
 
   it.each([
-    ['429 / busy', busy],
-    ['a network error', offline],
-  ])('keeps the free right on %s', async (_name, fetchImpl) => {
+    ['busy', '429 / busy', busy],
+    ['offline', 'a network error', offline],
+  ])('reports %s and keeps the free right on %s', async (status, _name, fetchImpl) => {
     const { deps, store, apply } = setup(FRESH, fetchImpl);
-    expect(await runSmartRepair(deps)).toEqual({ status: 'busy' });
+    expect(await runSmartRepair(deps)).toEqual({ status });
     expect(store.state).toEqual(FRESH);
     expect(apply).not.toHaveBeenCalled();
   });
@@ -113,6 +133,13 @@ describe('runSmartRepair', () => {
     expect(store.state.lastFallbackDay).toBe('2026-01-02');
     expect(await runSmartRepair(deps)).toEqual({ status: 'no-ad' });
     expect(await runSmartRepair({ ...deps, today: '2026-01-03' })).toMatchObject({ status: 'done' });
+  });
+
+  it('grants no fallback while offline', async () => {
+    const { deps, store, apply } = setup(USED, reply(GOOD), 'unavailable', false);
+    expect(await runSmartRepair(deps)).toEqual({ status: 'offline' });
+    expect(store.state).toEqual(USED);
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it('keeps the daily fallback when the repair fails', async () => {
@@ -161,10 +188,20 @@ describe('helpers', () => {
     expect(second.questionPages).toEqual([6, 7, 8]);
   });
 
-  it('tells what two turns cannot reach', () => {
+  it('gives longer decks more turns, from two up to five', () => {
+    expect([1, 10, 11, 16, 21, 25, 40].map(maxRepairTurns)).toEqual([2, 2, 3, 4, 5, 5, 5]);
+  });
+
+  it('covers a long exam step by step', () => {
     const source = { questions: range(14), answerKey: [15] };
-    expect(pickRepairPages(source)).toMatchObject({ nextPages: 5, uncoveredPages: 4 });
-    expect(pickRepairPages(source, range(5), 1)).toMatchObject({ questionPages: [6, 7, 8, 9, 10], nextPages: 0, uncoveredPages: 4 });
+    expect(pickRepairPages(source)).toMatchObject({ nextPages: 9, uncoveredPages: 0 });
+    expect(pickRepairPages(source, range(10), 2)).toMatchObject({ questionPages: [11, 12, 13, 14], nextPages: 0, uncoveredPages: 0 });
+  });
+
+  it('tells what the turns cannot reach', () => {
+    const source = { questions: range(30), answerKey: [31] };
+    expect(pickRepairPages(source)).toMatchObject({ nextPages: 20, uncoveredPages: 5 });
+    expect(pickRepairPages(source, range(20), 4)).toMatchObject({ questionPages: [21, 22, 23, 24, 25], nextPages: 0, uncoveredPages: 5 });
   });
 
   it('uses all six slots without a key', () => {

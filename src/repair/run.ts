@@ -14,6 +14,7 @@ export interface RepairDeps {
   readAccess: () => Promise<RepairAccessState>;
   writeAccess: (state: RepairAccessState) => Promise<void>;
   showAd: () => Promise<AdOutcome>;
+  isOnline: () => Promise<boolean>;
   renderPages: () => Promise<PageImage[]>;
   request: (pages: PageImage[]) => Promise<RepairResult>;
   /** Backs up and writes the result. Returns the number of questions changed or added. */
@@ -27,19 +28,25 @@ export type RepairOutcome =
   | { status: 'ad-dismissed' }
   /** No ad could be loaded and today's fallback is used up. */
   | { status: 'no-ad' }
-  /** Service busy or unreachable. Nothing was consumed. */
+  /** No internet connection, or it dropped on the way. Nothing was consumed. */
+  | { status: 'offline' }
+  /** Service busy or too slow. Nothing was consumed. */
   | { status: 'busy' }
   /** Anything else. Nothing was consumed. */
   | { status: 'failed' };
 
-async function grantRight(deps: RepairDeps): Promise<RepairGrant | 'ad-dismissed' | 'no-ad'> {
+async function grantRight(deps: RepairDeps): Promise<RepairGrant | 'ad-dismissed' | 'no-ad' | 'offline'> {
   const state = await deps.readAccess();
   const offer = offerFor(state);
   if (offer !== 'ad') return offer;
 
   const ad = await deps.showAd();
   if (ad === 'dismissed') return 'ad-dismissed';
-  if (ad === 'unavailable') return canUseFallback(state, deps.today) ? 'fallback' : 'no-ad';
+  if (ad === 'unavailable') {
+    // Being offline also leaves no ad; the fallback is only for an ad network with nothing to show.
+    if (!(await deps.isOnline())) return 'offline';
+    return canUseFallback(state, deps.today) ? 'fallback' : 'no-ad';
+  }
   // Saved before the repair starts: the credit survives a failure or the app being closed.
   await deps.writeAccess(addCredit(state));
   return 'credit';
@@ -47,7 +54,7 @@ async function grantRight(deps: RepairDeps): Promise<RepairGrant | 'ad-dismissed
 
 export async function runSmartRepair(deps: RepairDeps): Promise<RepairOutcome> {
   const grant = await grantRight(deps);
-  if (grant === 'ad-dismissed' || grant === 'no-ad') return { status: grant };
+  if (grant === 'ad-dismissed' || grant === 'no-ad' || grant === 'offline') return { status: grant };
 
   let changed: number;
   try {
@@ -56,7 +63,7 @@ export async function runSmartRepair(deps: RepairDeps): Promise<RepairOutcome> {
     deps.onStage('analyzing');
     changed = await deps.apply(await deps.request(pages));
   } catch (error) {
-    if (error instanceof RepairError && error.code !== 'failed') return { status: 'busy' };
+    if (error instanceof RepairError && error.code !== 'failed') return { status: error.code === 'network' ? 'offline' : 'busy' };
     console.warn('Smart repair failed:', error);
     return { status: 'failed' };
   }

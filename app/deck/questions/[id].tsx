@@ -36,7 +36,7 @@ export default function ReviewQuestions() {
     turnsUsed > 0 ? (
       <View style={styles.repairHeader}>
         <RepairDoneStrip canRevert={canRevert} onRevert={repair.revert} />
-        {repair.start && scope ? <RepairStrip text={t('repairContinueStrip', { remaining: scope.questionPages.length })} onPress={repair.start} /> : null}
+        {repair.start && scope ? <RepairStrip text={t('repairContinueStrip', { remaining: scope.questionPages.length + scope.nextPages })} onPress={repair.start} /> : null}
       </View>
     ) : repair.start ? (
       <RepairStrip text={t('repairStrip')} onPress={repair.start} />

@@ -1,9 +1,8 @@
 /** What one deck may offer. Pure, so the turn limit and the lock are unit tested. */
-import { MAX_REPAIR_TURNS } from '../config/aiRepair';
 import type { DeckSource, RepairAccessState } from '../storage/repairs';
 import { offerFor } from './access';
 import type { RepairOffer } from './access';
-import { pendingPages, pickRepairPages } from './pages';
+import { maxRepairTurns, pendingPages, pickRepairPages } from './pages';
 import type { RepairScope } from './pages';
 
 export interface DeckRepair {
@@ -32,7 +31,7 @@ export function describeDeckRepair(input: {
   const { source, available, access, canRevert } = input;
   const turnsUsed = source?.repairTurnsUsed ?? 0;
   const closed = { ...NO_REPAIR, turnsUsed, canRevert };
-  if (!source || !available || turnsUsed >= MAX_REPAIR_TURNS) return closed;
+  if (!source || !available || turnsUsed >= maxRepairTurns(source.pages.questions.length)) return closed;
   // The same pages are never sent twice, so nothing pending means nothing to pay for.
   if (pendingPages(source.pages, source.repairedQuestionPages).length === 0) return closed;
   return {

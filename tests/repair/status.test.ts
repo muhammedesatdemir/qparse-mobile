@@ -23,8 +23,10 @@ describe('describeDeckRepair', () => {
     expect(second.scope?.questionPages).toEqual([6, 7, 8, 9, 10]);
   });
 
-  it('locks after two turns, even with pages left', () => {
-    expect(describeWith({ pages: long, repairedQuestionPages: [1, 2], repairTurnsUsed: 2 })).toMatchObject({ offer: null, scope: null });
+  it('locks once the turns of its length are used, even with pages left', () => {
+    // 14 question pages give three turns.
+    expect(describeWith({ pages: long, repairedQuestionPages: [1, 2], repairTurnsUsed: 2 }).offer).toBe('ad');
+    expect(describeWith({ pages: long, repairedQuestionPages: [1, 2], repairTurnsUsed: 3 })).toMatchObject({ offer: null, scope: null });
   });
 
   it('locks once every question page is repaired', () => {

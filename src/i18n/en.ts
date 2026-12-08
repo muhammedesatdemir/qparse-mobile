@@ -48,6 +48,11 @@ export const en = {
   importingTitle: 'Analyzing PDF...',
   importingBody: 'On-device, offline',
 
+  sectionsTitle: "Several tests found",
+  sectionsBody: "This PDF holds {count} separate tests. For booklets with the same questions shuffled (A/B/C/D), the first one is enough.",
+  sectionsFirst: "Import the first section",
+  sectionsAll: "Import all as separate decks ({count} decks)",
+
   // Scanned PDFs (on-device OCR)
   ocrTitle: 'Scanned PDF',
   ocrNotice: 'This PDF looks scanned ({n} pages). Choose the page range to scan on this device, offline.',
@@ -167,6 +172,8 @@ export const en = {
   repairFailedBody: "Your questions were not changed and your repair right was kept.",
   repairNoAdTitle: "No ad available right now",
   repairNoAdBody: "Please try again later.",
+  repairOfflineTitle: "Internet connection required",
+  repairOfflineBody: "Smart Repair needs an internet connection. Check your connection and try again.",
   repairStrip: "Shifted text? Smart Repair it →",
   repairEditStrip: "Shifted text across many questions? Fix the whole test with Smart Repair instead of one by one →",
   repairOnce: "Each page batch can be repaired once.",
@@ -175,7 +182,7 @@ export const en = {
   repairStartFree: "Repair for Free",
   repairStartCredit: "Use Credit & Repair",
   repairBatch: "Pages in this step: {count} ({pages}).",
-  repairNext: "Question pages left for a next step: {remaining}.",
+  repairNext: "Question pages left for later steps: {remaining}.",
   repairUncovered: "Question pages beyond the repair limit: {remaining}. You can update those questions with the edit icon.",
   repairDoneUncovered: "Question pages left unrepaired by the limit: {remaining}. You can update those questions with the edit icon.",
   repairDoneEdit: "If small differences remain, you can update them with the edit icon.",

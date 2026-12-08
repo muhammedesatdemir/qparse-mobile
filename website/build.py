@@ -101,7 +101,7 @@ def landing(t):
     graph = {"@context": "https://schema.org", "@graph": [
         {"@type": "SoftwareApplication", "@id": url + "#app", "name": "QSlice", "applicationCategory": "EducationalApplication",
          "operatingSystem": "Android", "description": t["sw_desc"], "inLanguage": ["en", "tr"], "url": url, "downloadUrl": PLAY,
-         "installUrl": PLAY, "softwareVersion": "1.1.0", "image": og, "screenshot": shots, "featureList": t["feature_list"],
+         "installUrl": PLAY, "softwareVersion": "1.2.0", "image": og, "screenshot": shots, "featureList": t["feature_list"],
          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@id": BASE + "/#org"}},
         {"@type": "Organization", "@id": BASE + "/#org", "name": "Demrivo", "url": BASE + "/", "email": EMAIL,
          "founder": {"@type": "Person", "name": "Muhammed Esat Demir"}, "logo": f"{BASE}/{IMG}icon-192.png"},
@@ -259,7 +259,7 @@ Other features: answer key table matching (including fused number rows), an edit
 ## Privacy facts
 
 - Import, parsing and OCR (pdf.js, ML Kit, Tesseract) happen on the device and work offline.
-- Smart Repair is optional: only when the user starts it, pages (at most six pages per repair, up to two repairs per deck) are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
+- Smart Repair is optional: only when the user starts it, pages (at most six pages per repair, up to five repairs per deck depending on its length) are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
 - The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Google AdMob).
 - No accounts and no first-party analytics.
 - Data lives in the app's private sandbox storage; allowBackup is false.

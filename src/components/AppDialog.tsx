@@ -21,6 +21,8 @@ export interface DialogOptions {
   message?: string;
   /** Defaults to a single translated "OK". */
   actions?: DialogAction[];
+  /** Closed with the Android back button instead of an action. */
+  onDismiss?: () => void;
 }
 
 const looks: Record<DialogKind, { icon: IconName; fg: string; bg: string }> = {
@@ -49,6 +51,10 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 
   const actions = options?.actions ?? [{ label: t('ok'), tone: 'primary' as const }];
   const close = () => setOptions(null);
+  const dismiss = () => {
+    close();
+    options?.onDismiss?.();
+  };
   const look = looks[options?.kind ?? 'info'];
   const { width, fontScale } = useWindowDimensions();
   // Side by side only when both labels have room: narrow screens and large system fonts stack them.
@@ -57,7 +63,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   return (
     <DialogContext.Provider value={api}>
       {children}
-      <Modal visible={options !== null} transparent animationType="fade" onRequestClose={close}>
+      <Modal visible={options !== null} transparent animationType="fade" onRequestClose={dismiss}>
         <View style={styles.backdrop}>
           <View style={styles.card} accessibilityViewIsModal>
             <View style={[styles.iconCircle, { backgroundColor: look.bg }]}>

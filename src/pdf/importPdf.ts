@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { findTextDefects, hasReadingDamage, parseExam } from '../core/parser';
+import { findTextDefects, hasReadingDamage, parseExamBlocks } from '../core/parser';
 import type { ParsedExam, RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
 import { saveDeckSource } from '../storage/repairs';
@@ -28,10 +28,13 @@ export class ImportError extends Error {
 }
 
 export interface ImportResult {
+  /** The first deck created. */
   deckId: number;
-  title: string;
-  questionCount: number;
+  deckCount: number;
 }
+
+/** What to import from a PDF that holds several tests. */
+export type SectionChoice = 'first' | 'all';
 
 export interface PageRange {
   /** 1-based, inclusive. */
@@ -47,6 +50,8 @@ export interface ImportHooks {
   choosePageRange?: (pageCount: number) => Promise<PageRange | null>;
   /** Progress of the on-device OCR (scanned PDFs, or pages with unreadable text). */
   onOcrProgress?: (current: number, total: number) => void;
+  /** Only for a PDF with several tests: which of them to import. Resolve `null` when the user cancels. */
+  chooseSections?: (count: number) => Promise<SectionChoice | null>;
 }
 
 /** Native OCR errors carry a `code`; map the ones the user can act on. */
@@ -115,15 +120,26 @@ export async function importPdf(
     if (asset.size !== undefined) assertPdfSize(asset.size); // cheap check before reading anything
     const extracted = await extractPages(asset, extract, hooks);
     if (!extracted) return null; // the user cancelled the page range
-    const exam = parseExam(extracted.pages);
+    const blocks = parseExamBlocks(extracted.pages);
+    const [exam] = blocks;
     if (__DEV__ && extracted.scanned) console.log(`[ocr] ${describeParsed(exam)}`);
     if (exam.questions.length === 0) {
       throw new ImportError(extracted.scanned ? 'errOcrNoQuestions' : 'errNoQuestions');
     }
-    const deckId = await saveParsedExam(db, exam, asset.name);
-    await rememberSource(db, deckId, asset.uri, exam, extracted.defective === true || hasReadingDamage(exam));
+    const choice = blocks.length > 1 && hooks.chooseSections ? await hooks.chooseSections(blocks.length) : 'first';
+    if (!choice) return null;
+    const exams =
+      choice === 'all'
+        ? blocks.map((block, i) => ({ ...block, title: `${block.title ?? exam.title ?? asset.name} (${i + 1}/${blocks.length})` }))
+        : [exam];
 
-    return { deckId, title: exam.title ?? asset.name, questionCount: exam.questions.length };
+    let deckId = 0;
+    // Saved last to first: the library lists the newest deck on top, so the first test ends up there.
+    for (const block of [...exams].reverse()) {
+      deckId = await saveParsedExam(db, block, asset.name);
+      await rememberSource(db, deckId, asset.uri, block, extracted.defective === true || hasReadingDamage(block));
+    }
+    return { deckId, deckCount: exams.length };
   } finally {
     removeCachedCopy(asset.uri);
   }

@@ -8,7 +8,7 @@ export interface PageImage {
   image: string;
 }
 
-/** `busy`: temporary, on the service side. `network`: it was never reached. `failed`: anything else. */
+/** `busy`: temporary, on the service side or too slow. `network`: the connection failed. `failed`: anything else. */
 export class RepairError extends Error {
   readonly code: 'busy' | 'network' | 'failed';
 
@@ -38,7 +38,8 @@ export async function requestRepair(
       });
       body = await response.json().catch(() => null);
     } catch {
-      throw new RepairError('network');
+      // Our own timeout is not a lost connection.
+      throw new RepairError(abort.signal.aborted ? 'busy' : 'network');
     }
     if (!response.ok) {
       const code = (body as { error?: unknown } | null)?.error;

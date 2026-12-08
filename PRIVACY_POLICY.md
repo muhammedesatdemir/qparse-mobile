@@ -12,9 +12,11 @@ Importing and solving happen on your phone and work offline. Text is extracted w
 
 ### Smart Repair (optional, cloud-based)
 
-Smart Repair runs only when you start it. Only the pages of the relevant booklet and its answer key (at most six pages per repair, up to two repairs per deck) are turned into images and sent over an encrypted connection (HTTPS), through a relay service we run on Cloudflare, to a cloud-based text analysis service (OpenAI API), where they are processed on the spot.
+Smart Repair runs only when you start it. Only the pages of the relevant booklet and its answer key (at most six pages per repair, up to five repairs per deck depending on its length) are turned into images and sent over an encrypted connection (HTTPS), through a relay service we run on Cloudflare, to a cloud-based text analysis service (OpenAI API), where they are processed on the spot.
 
 The pages are not stored permanently on servers. Our relay service stores no page content and keeps no request logs; it uses your IP address momentarily to limit abuse. OpenAI does not use data sent through its API to train its models by default and may keep it for a limited period (up to 30 days) to detect abuse, as described in its own policies, unless the law requires longer.
+
+If no ad can be loaded, the app first checks your connection with an empty request to the relay service; no file or page content is sent with it.
 
 Do not run Smart Repair on pages that contain personal or confidential information.
 
@@ -62,9 +64,11 @@ Bu politika, Demrivo (Muhammed Esat Demir) tarafından yayımlanan QSlice'ın (p
 
 ### Akıllı Onarım (isteğe bağlı, bulut tabanlı)
 
-Akıllı Onarım yalnızca sen başlattığında çalışır. Yalnızca ilgili kitapçığın ve cevap anahtarının sayfaları (onarım başına en fazla altı sayfa, deste başına en fazla iki onarım) görsele çevrilir ve şifreli bağlantı (HTTPS) üzerinden, Cloudflare'de işlettiğimiz bir aktarma servisi aracılığıyla bulut tabanlı metin çözümleme servisine (OpenAI API) anlık olarak iletilir.
+Akıllı Onarım yalnızca sen başlattığında çalışır. Yalnızca ilgili kitapçığın ve cevap anahtarının sayfaları (onarım başına en fazla altı sayfa, deste başına uzunluğuna göre en fazla beş onarım) görsele çevrilir ve şifreli bağlantı (HTTPS) üzerinden, Cloudflare'de işlettiğimiz bir aktarma servisi aracılığıyla bulut tabanlı metin çözümleme servisine (OpenAI API) anlık olarak iletilir.
 
 Sayfalar sunucularda kalıcı olarak saklanmaz. Aktarma servisimiz sayfa içeriği saklamaz ve istek kaydı tutmaz; IP adresini yalnızca kötüye kullanımı sınırlamak için anlık olarak kullanır. OpenAI, API üzerinden gönderilen verileri varsayılan olarak model eğitiminde kullanmaz; kendi politikalarında belirtildiği üzere kötüye kullanım tespiti için sınırlı bir süre (30 güne kadar, yasa daha uzununu gerektirmedikçe) tutabilir.
+
+Reklam yüklenemezse uygulama önce aktarma servisine boş bir istek göndererek bağlantını kontrol eder; bu istekle dosya veya sayfa içeriği gönderilmez.
 
 Kişisel veya gizli bilgi içeren sayfalarda Akıllı Onarımı çalıştırma.
 

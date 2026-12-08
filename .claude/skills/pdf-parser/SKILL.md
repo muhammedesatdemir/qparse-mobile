@@ -47,7 +47,9 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
    - Options are accepted only in `A`-`E` order.
    - If the expected number never appears, a number up to `maxNumberGap` higher resynchronizes (with a
      warning). `N. Bu soru iptal edilmiştir` is skipped with a warning.
-   - `segments.ts` splits booklets where numbering restarts at 1; only the first segment is parsed.
+   - `segments.ts` splits booklets where numbering restarts at 1; `parseExam` reads only the first segment.
+     `blocks.ts` (`parseExamBlocks`) reads every one, pairing keys by booklet letter, order or position, and never
+     guesses. Pages shared by two blocks are left out of `sourcePages.questions`.
    - `lostQuestion.ts`: options starting over (`A)`, or `B)` with a lost `A`) after a line ending in `?` open a
      new question whose number was not read.
    - `options.ts` also splits side-by-side options with lost `)` (`splitBareOptions`), only for consistent sequences.

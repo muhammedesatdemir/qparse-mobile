@@ -15,9 +15,16 @@ export const REWARDED_AD_UNIT_ID = 'ca-app-pub-8744463413836415/6466907123';
 export const MAX_REPAIR_PAGES = 6;
 /** At most this many of them are answer key pages that hold no questions. */
 export const MAX_KEY_PAGES = 2;
-/** Successful repairs per deck. The same question pages are never sent twice. */
-export const MAX_REPAIR_TURNS = 2;
+/**
+ * Successful repairs per deck grow with its length: one per `QUESTION_PAGES_PER_TURN` question pages, within
+ * these bounds. The same question pages are never sent twice.
+ */
+export const MIN_REPAIR_TURNS = 2;
+export const MAX_REPAIR_TURNS = 5;
+export const QUESTION_PAGES_PER_TURN = 5;
 export const PAGE_IMAGE_MAX_SIDE = 1300;
 export const PAGE_IMAGE_QUALITY = 78;
 export const REPAIR_TIMEOUT_MS = 150_000;
 export const AD_LOAD_TIMEOUT_MS = 20_000;
+/** Connection check before a repair is granted without an ad. */
+export const ONLINE_CHECK_TIMEOUT_MS = 3_000;

@@ -45,8 +45,9 @@
 <h2>On-device processing</h2>
 <p>Importing and solving happen on your phone and work offline. Text is extracted with pdf.js, which runs inside the app. Scanned pages are recognized with Google ML Kit Text Recognition and Tesseract OCR on the device.</p>
 <h2>Smart Repair (optional, cloud-based)</h2>
-<p>Smart Repair runs only when you start it. Only the pages of the relevant booklet and its answer key (at most six pages per repair, up to two repairs per deck) are turned into images and sent over an encrypted connection (HTTPS), through a relay service we run on Cloudflare, to a cloud-based text analysis service (OpenAI API), where they are processed on the spot.</p>
+<p>Smart Repair runs only when you start it. Only the pages of the relevant booklet and its answer key (at most six pages per repair, up to five repairs per deck depending on its length) are turned into images and sent over an encrypted connection (HTTPS), through a relay service we run on Cloudflare, to a cloud-based text analysis service (OpenAI API), where they are processed on the spot.</p>
 <p>The pages are not stored permanently on servers. Our relay service stores no page content and keeps no request logs; it uses your IP address momentarily to limit abuse. OpenAI does not use data sent through its API to train its models by default and may keep it for a limited period (up to 30 days) to detect abuse, as described in its own policies, unless the law requires longer.</p>
+<p>If no ad can be loaded, the app first checks your connection with an empty request to the relay service; no file or page content is sent with it.</p>
 <p>Do not run Smart Repair on pages that contain personal or confidential information.</p>
 <h2>Advertising</h2>
 <p>After your first free Smart Repair, you can choose to watch a rewarded ad to run it again. Ads are provided by Google AdMob. To deliver and measure ads and prevent fraud, Google may collect information such as your advertising ID, IP address, approximate location derived from it, ad interactions and diagnostic data. Where the law requires it, you are asked for consent first and can change your choice in the app.</p>
@@ -73,8 +74,9 @@
 <h2>Cihaz içi işleme</h2>
 <p>İçe aktarma ve çözme telefonunda gerçekleşir ve çevrimdışı çalışır. Metin, uygulama içinde çalışan pdf.js ile çıkarılır. Taranmış sayfalar cihazda Google ML Kit Text Recognition ve Tesseract OCR ile tanınır.</p>
 <h2>Akıllı Onarım (isteğe bağlı, bulut tabanlı)</h2>
-<p>Akıllı Onarım yalnızca sen başlattığında çalışır. Yalnızca ilgili kitapçığın ve cevap anahtarının sayfaları (onarım başına en fazla altı sayfa, deste başına en fazla iki onarım) görsele çevrilir ve şifreli bağlantı (HTTPS) üzerinden, Cloudflare&#x27;de işlettiğimiz bir aktarma servisi aracılığıyla bulut tabanlı metin çözümleme servisine (OpenAI API) anlık olarak iletilir.</p>
+<p>Akıllı Onarım yalnızca sen başlattığında çalışır. Yalnızca ilgili kitapçığın ve cevap anahtarının sayfaları (onarım başına en fazla altı sayfa, deste başına uzunluğuna göre en fazla beş onarım) görsele çevrilir ve şifreli bağlantı (HTTPS) üzerinden, Cloudflare&#x27;de işlettiğimiz bir aktarma servisi aracılığıyla bulut tabanlı metin çözümleme servisine (OpenAI API) anlık olarak iletilir.</p>
 <p>Sayfalar sunucularda kalıcı olarak saklanmaz. Aktarma servisimiz sayfa içeriği saklamaz ve istek kaydı tutmaz; IP adresini yalnızca kötüye kullanımı sınırlamak için anlık olarak kullanır. OpenAI, API üzerinden gönderilen verileri varsayılan olarak model eğitiminde kullanmaz; kendi politikalarında belirtildiği üzere kötüye kullanım tespiti için sınırlı bir süre (30 güne kadar, yasa daha uzununu gerektirmedikçe) tutabilir.</p>
+<p>Reklam yüklenemezse uygulama önce aktarma servisine boş bir istek göndererek bağlantını kontrol eder; bu istekle dosya veya sayfa içeriği gönderilmez.</p>
 <p>Kişisel veya gizli bilgi içeren sayfalarda Akıllı Onarımı çalıştırma.</p>
 <h2>Reklamlar</h2>
 <p>İlk ücretsiz Akıllı Onarımdan sonra, yeniden çalıştırmak için ödüllü reklam izlemeyi seçebilirsin. Reklamlar Google AdMob tarafından sunulur. Google, reklam sunmak, ölçmek ve sahteciliği önlemek için reklam kimliği, IP adresi, bundan türetilen yaklaşık konum, reklam etkileşimleri ve tanılama verileri gibi bilgileri toplayabilir. Yasanın gerektirdiği yerlerde önce onayın istenir ve tercihini uygulamadan değiştirebilirsin.</p>

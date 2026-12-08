@@ -40,6 +40,9 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 6. **History-preserving reset:** start a new attempt; previous attempts are kept.
 7. **In-app quick fix:** edit a question's text, options, or correct answer when the
    parser got it wrong.
+8. **Several tests in one PDF (v1.2):** when numbering restarts at 1 (shuffled booklets, separate unit tests),
+   the user imports the first block only or every block as its own deck, each with its own answer key and source
+   pages. A block whose key cannot be told apart gets none. A single test imports without any question.
 
 ## 4. Non-Goals & Post-MVP
 
@@ -87,9 +90,9 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 
 ## 7. Smart Repair
 
-- **Up to two turns per deck.** A turn sends the answer key pages plus the next question pages not repaired yet,
+- **Two to five turns per deck**, by length: `min(5, max(2, ceil(question pages / 5)))`. A turn sends the answer key pages plus the next question pages not repaired yet,
   six pages at most. A successful turn (also one that found nothing) records its question pages, so they are never
-  sent again. The deck locks when every question page is covered or both turns are used; a revert returns neither.
+  sent again. The deck locks when every question page is covered or all its turns are used; a revert returns neither.
 - **Entry points:** review screen strip, question edit modal, quiz and library `•••` menus, and a closable hint
   while solving, shown only when the on-device read left traces of damage. All open the same confirm sheet.
 - **Long booklets:** the confirm sheet lists the pages of the turn, what a next turn can take and what no turn
@@ -99,7 +102,8 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 - **Worker:** client header check, per-IP rate limit, OpenAI `gpt-6-luna` with a strict JSON schema, nothing stored.
 - **Merge:** hand-edited questions are never overwritten; the answer changes only when the printed key says so;
   lost questions are added. The previous questions are backed up and can be restored.
-- **Access:** first repair free, then one rewarded ad per repair (Google AdMob). If no ad loads, one repair a day.
+- **Access:** first repair free, then one rewarded ad per repair (Google AdMob). If no ad loads, one repair a day, but only
+  after a connection check (3 s limit, empty request to the Worker); offline gives nothing and says so.
   A right is consumed only after a successful repair.
 - **Layers:** `src/repair/` (rules, network, ads), `src/config/aiRepair.ts` (settings), Android builds only.
 
