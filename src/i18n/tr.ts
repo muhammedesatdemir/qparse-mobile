@@ -154,6 +154,7 @@ export const tr: Dictionary = {
   repairStartAd: "Reklam İzle ve Onar",
   repairDisclosure: "Yalnızca bu adımdaki sayfalar, okunmaları için güvenli bağlantıyla bir bulut hizmetine gönderilir.",
   repairFootnote: "Not: Bulanık veya yoğun filigranlı sayfalarda nadiren küçük okuma hataları kalabilir; sonrasında her soruyu elle düzenleyebilirsiniz.",
+  adPreparing: "Reklam hazırlanıyor...",
   repairPreparing: "Sayfalar hazırlanıyor...",
   repairAnalyzing: "Sorular ve şıklar yeniden okunuyor...",
   repairWait: "Bu işlem bir iki dakika sürebilir.",

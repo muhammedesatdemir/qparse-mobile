@@ -101,7 +101,7 @@ def landing(t):
     graph = {"@context": "https://schema.org", "@graph": [
         {"@type": "SoftwareApplication", "@id": url + "#app", "name": "QSlice", "applicationCategory": "EducationalApplication",
          "operatingSystem": "Android", "description": t["sw_desc"], "inLanguage": ["en", "tr"], "url": url, "downloadUrl": PLAY,
-         "installUrl": PLAY, "softwareVersion": "1.2.0", "image": og, "screenshot": shots, "featureList": t["feature_list"],
+         "installUrl": PLAY, "softwareVersion": "1.2.1", "image": og, "screenshot": shots, "featureList": t["feature_list"],
          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@id": BASE + "/#org"}},
         {"@type": "Organization", "@id": BASE + "/#org", "name": "Demrivo", "url": BASE + "/", "email": EMAIL,
          "founder": {"@type": "Person", "name": "Muhammed Esat Demir"}, "logo": f"{BASE}/{IMG}icon-192.png"},

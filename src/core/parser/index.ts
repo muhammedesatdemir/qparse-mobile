@@ -11,7 +11,7 @@ export * from './types';
 export { parseExamBlocks } from './blocks';
 export { mergeOcr } from './ocrMerge';
 export { findTextDefects } from './quality';
-export { hasReadingDamage } from './confidence';
+export { hasReadingDamage, isLowConfidence } from './confidence';
 export type { PageDefects } from './quality';
 
 /**

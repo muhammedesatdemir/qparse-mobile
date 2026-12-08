@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { findTextDefects, hasReadingDamage, parseExamBlocks } from '../core/parser';
+import { findTextDefects, isLowConfidence, parseExamBlocks } from '../core/parser';
 import type { ParsedExam, RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
 import { saveDeckSource } from '../storage/repairs';
@@ -133,11 +133,12 @@ export async function importPdf(
         ? blocks.map((block, i) => ({ ...block, title: `${block.title ?? exam.title ?? asset.name} (${i + 1}/${blocks.length})` }))
         : [exam];
 
+    const lowConfidence = isLowConfidence(exams, extracted.defective === true);
     let deckId = 0;
     // Saved last to first: the library lists the newest deck on top, so the first test ends up there.
     for (const block of [...exams].reverse()) {
       deckId = await saveParsedExam(db, block, asset.name);
-      await rememberSource(db, deckId, asset.uri, block, extracted.defective === true || hasReadingDamage(block));
+      await rememberSource(db, deckId, asset.uri, block, lowConfidence);
     }
     return { deckId, deckCount: exams.length };
   } finally {

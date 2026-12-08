@@ -67,6 +67,8 @@ and tested only with synthetic data. Contract: `src/core/parser/types.ts`.
 
 ## Text Quality Gate
 
+`confidence.ts`: `isLowConfidence` gives one verdict for all decks saved from one file.
+
 `readability.ts` / `quality.ts` flag unreadable blocks (per block and per `fontName`) and option markers without
 text; `runs.ts` bounds each unreadable run (broken fonts misreport widths, so never trust `x + width`) and
 `ocrMerge.ts` replaces only those items. Readable items are never removed or rewritten. The OCR call itself lives in `src/pdf/ocrRepair.ts`

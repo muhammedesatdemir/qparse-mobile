@@ -3,7 +3,7 @@
     "name": "QSlice",
     "slug": "qslice",
     "scheme": "qslice",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "com.demrivo.qslice",
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

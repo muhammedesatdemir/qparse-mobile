@@ -2,7 +2,7 @@
  * The repair a screen can start from any entry point: confirm sheet, ad, progress, outcome dialog and revert.
  * Render `<RepairFlowHost flow={flow} />` once on the screen.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useDialog } from '../components/AppDialog';
 import { useI18n } from '../i18n/LocaleProvider';
 import { unexpectedErrorMessage } from '../i18n/errorMessage';
@@ -30,6 +30,8 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
   const dialog = useDialog();
   const [pending, setPending] = useState<PendingRepair | null>(null);
   const [stage, setStage] = useState<RepairStage | null>(null);
+  const [adLoading, setAdLoading] = useState(false);
+  const adAbort = useRef<AbortController | null>(null);
 
   const report = useCallback(
     (error: unknown) => dialog.error(t('repairFailedTitle'), unexpectedErrorMessage(error, t)),
@@ -92,18 +94,29 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
     const { offer, scope } = await readDeckRepair(deckId);
     if (!offer || !scope) return;
     const db = await getDatabase();
+    const controller = new AbortController();
+    adAbort.current = controller;
     const outcome = await runSmartRepair({
       today: localDay(new Date()),
       readAccess: () => getRepairAccess(db),
       writeAccess: (state) => setRepairAccess(db, state),
-      showAd: showRewardedAd,
+      showAd: () => {
+        setAdLoading(true);
+        return showRewardedAd({ signal: controller.signal, onShowing: () => setAdLoading(false) });
+      },
+      signal: controller.signal,
       isOnline: () => isOnline(),
       renderPages: () => renderSourcePages(deckId, scope.picks),
       request: (pages) => requestRepair(pages),
       apply: (result) => applyResult(deckId, result, scope.questionPages),
-      onStage: setStage,
+      onStage: (next) => {
+        setAdLoading(false);
+        setStage(next);
+      },
     });
+    setAdLoading(false);
     setStage(null);
+    if (outcome.status === 'cancelled') return;
     await onChanged();
 
     if (outcome.status === 'done') {
@@ -129,12 +142,18 @@ export function useRepairFlow(onChanged: () => Promise<void>) {
       } catch (error) {
         report(error);
       } finally {
+        setAdLoading(false);
         setStage(null);
       }
     });
   };
 
-  return { pending, stage, request, confirm, cancel: () => setPending(null), confirmRevert };
+  const cancelAd = () => {
+    adAbort.current?.abort();
+    setAdLoading(false);
+  };
+
+  return { pending, stage, adLoading, cancelAd, request, confirm, cancel: () => setPending(null), confirmRevert };
 }
 
 export type RepairFlow = ReturnType<typeof useRepairFlow>;

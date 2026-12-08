@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseExam } from '../../src/core/parser';
+import { isLowConfidence, parseExam, parseExamBlocks } from '../../src/core/parser';
 import { hasReadingDamage } from '../../src/core/parser/confidence';
 import { describeDeckRepair } from '../../src/repair/status';
 import type { DeckSource, RepairAccessState } from '../../src/storage/repairs';
@@ -61,5 +61,26 @@ describe('hasReadingDamage', () => {
     const body = twoColumnPage(1, [...sampleQuestion(1), ...sampleQuestion(2)], sampleQuestion(3));
     expect(hasReadingDamage(parseExam([body, keyPage(2, 'AB-')]))).toBe(true);
     expect(hasReadingDamage(parseExam([body]))).toBe(false);
+  });
+});
+
+describe('decks split from one file', () => {
+  const test3 = (page: number, last = sampleQuestion(3)) => twoColumnPage(page, [1, 2].flatMap(sampleQuestion), last);
+  const short = question(3, 'Sample stem?', ['One', 'Two', 'Three']);
+
+  it('all get the hint when only one of them shows damage', () => {
+    const blocks = parseExamBlocks([test3(1, short), test3(2), test3(3), test3(4)]);
+    expect(blocks.map(hasReadingDamage)).toEqual([true, false, false, false]);
+    const lowConfidence = isLowConfidence(blocks, false);
+    const hints = blocks.map((block) => describeWith({ pages: block.metadata.sourcePages!, lowConfidence }).suggest);
+    expect(hints).toEqual([true, true, true, true]);
+  });
+
+  it('get none for a clean file, and the first test alone is judged on its own', () => {
+    const clean = parseExamBlocks([test3(1), test3(2)]);
+    expect(isLowConfidence(clean, false)).toBe(false);
+    expect(isLowConfidence(clean, true)).toBe(true);
+    const [first] = parseExamBlocks([test3(1), test3(2, short)]);
+    expect(isLowConfidence([first], false)).toBe(false);
   });
 });

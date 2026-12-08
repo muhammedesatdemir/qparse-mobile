@@ -3,6 +3,9 @@
  * and builds without the native module (Expo Go) simply have no ad.
  */
 import { AD_LOAD_TIMEOUT_MS, REWARDED_AD_UNIT_ID } from '../config/aiRepair';
+import { unlessAborted } from './abort';
+import { playRewardedAd } from './adSession';
+import type { AdEvent, AdHandle, AdSessionOptions } from './adSession';
 import type { AdOutcome } from './run';
 
 type AdsModule = typeof import('react-native-google-mobile-ads');
@@ -28,36 +31,32 @@ async function prepare(sdk: AdsModule): Promise<boolean> {
   return true;
 }
 
-export async function showRewardedAd(): Promise<AdOutcome> {
+/** The SDK's ad behind the small surface `playRewardedAd` needs. */
+function createAd(sdk: AdsModule): AdHandle {
+  // Real ad units in development builds break AdMob policy.
+  const ad = sdk.RewardedAd.createForAdRequest(__DEV__ ? sdk.TestIds.REWARDED : REWARDED_AD_UNIT_ID);
+  const events = {
+    loaded: sdk.RewardedAdEventType.LOADED,
+    earned: sdk.RewardedAdEventType.EARNED_REWARD,
+    closed: sdk.AdEventType.CLOSED,
+    error: sdk.AdEventType.ERROR,
+  } as const;
+  return {
+    on: (event: AdEvent, listener) => ad.addAdEventListener(events[event], listener),
+    load: () => ad.load(),
+    show: () => ad.show(),
+    destroy: () => ad.destroy(),
+  };
+}
+
+export async function showRewardedAd(options: Omit<AdSessionOptions, 'timeoutMs'> = {}): Promise<AdOutcome> {
   const sdk = loadSdk();
   if (!sdk) return 'unavailable';
   try {
-    if (!(await prepare(sdk))) return 'unavailable';
-    // Real ad units in development builds break AdMob policy.
-    const ad = sdk.RewardedAd.createForAdRequest(__DEV__ ? sdk.TestIds.REWARDED : REWARDED_AD_UNIT_ID);
-    return await new Promise<AdOutcome>((resolve) => {
-      let earned = false;
-      const subscriptions: (() => void)[] = [];
-      const finish = (outcome: AdOutcome) => {
-        clearTimeout(timer);
-        subscriptions.forEach((unsubscribe) => unsubscribe());
-        ad.destroy(); // one ad per tap: nothing is preloaded or retried in the background
-        resolve(outcome);
-      };
-      const timer = setTimeout(() => finish('unavailable'), AD_LOAD_TIMEOUT_MS);
-      subscriptions.push(
-        ad.addAdEventListener(sdk.RewardedAdEventType.LOADED, () => {
-          clearTimeout(timer);
-          Promise.resolve(ad.show()).catch(() => finish('unavailable'));
-        }),
-        ad.addAdEventListener(sdk.RewardedAdEventType.EARNED_REWARD, () => {
-          earned = true;
-        }),
-        ad.addAdEventListener(sdk.AdEventType.CLOSED, () => finish(earned ? 'earned' : 'dismissed')),
-        ad.addAdEventListener(sdk.AdEventType.ERROR, () => finish(earned ? 'earned' : 'unavailable')),
-      );
-      ad.load();
-    });
+    const ready = await unlessAborted(prepare(sdk), options.signal, false);
+    if (options.signal?.aborted) return 'cancelled';
+    if (!ready) return 'unavailable';
+    return await playRewardedAd(createAd(sdk), { ...options, timeoutMs: AD_LOAD_TIMEOUT_MS });
   } catch (error) {
     console.warn('Rewarded ad failed:', error);
     return 'unavailable';

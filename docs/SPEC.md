@@ -95,6 +95,8 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
   sent again. The deck locks when every question page is covered or all its turns are used; a revert returns neither.
 - **Entry points:** review screen strip, question edit modal, quiz and library `•••` menus, and a closable hint
   while solving, shown only when the on-device read left traces of damage. All open the same confirm sheet.
+  Decks split from one file share that verdict; closing the hint and counting turns stay per deck.
+- **Waiting for an ad:** a cancellable dialog covers the load. Cancelling shows no ad and consumes nothing.
 - **Long booklets:** the confirm sheet lists the pages of the turn, what a next turn can take and what no turn
   reaches (to be edited by hand).
 - **User-started only.** At most 6 pages (active booklet plus answer key) are rendered on the device (long side

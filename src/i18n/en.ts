@@ -159,6 +159,7 @@ export const en = {
   repairStartAd: "Watch Ad & Repair",
   repairDisclosure: "Only the pages of this step are sent over a secure connection to a cloud service to be read.",
   repairFootnote: "Note: blurry or heavily watermarked pages may rarely keep small reading errors; you can edit every question by hand afterwards.",
+  adPreparing: "Preparing ad...",
   repairPreparing: "Preparing pages...",
   repairAnalyzing: "Re-reading questions and options...",
   repairWait: "This can take a minute or two.",

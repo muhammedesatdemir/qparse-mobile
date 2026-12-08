@@ -150,3 +150,13 @@ describe('repair access storage', () => {
     expect(await getRepairAccess(db)).toEqual(next);
   });
 });
+
+describe('dismissRepairSuggestion', () => {
+  it('closes the hint of one deck only', async () => {
+    const other = await saveParsedExam(db, parseExam(standardExamPages()), 'sample.pdf');
+    for (const id of [deckId, other]) await saveDeckSource(db, id, { questions: [1], answerKey: [] }, true);
+    await dismissRepairSuggestion(db, deckId);
+    expect(await getDeckSource(db, deckId)).toMatchObject({ suggestionDismissed: true });
+    expect(await getDeckSource(db, other)).toMatchObject({ suggestionDismissed: false, repairTurnsUsed: 0 });
+  });
+});
