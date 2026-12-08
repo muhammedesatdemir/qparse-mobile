@@ -12,11 +12,11 @@ by one, gets instant feedback, and can reset to try again while keeping history.
 
 ## 2. Architecture Decisions
 
-**100% on-device, offline-first**
-- Privacy: files never leave the phone. No account, no upload.
-- Cost: no servers to run or scale ($0 operating cost).
+**On-device first, offline-first**
+- Privacy: import and quizzing never upload anything. No account. The one exception is Smart Repair (section 7), started by the user.
+- Cost: on-device parsing is free; Smart Repair is the only paid path and is capped per request.
 - Copyright: the app hosts no content; it processes files the user supplies.
-- Reliability: works without a connection after install.
+- Reliability: everything except Smart Repair works without a connection after install.
 
 **Pure TypeScript parser core**
 - Deterministic function: coordinate text items in, typed questions out.
@@ -47,7 +47,7 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 
 **Not in v1:**
 
-- Cloud backend, authentication, or sync.
+- Authentication, sync, or any cloud storage (the Smart Repair relay stores nothing).
 - OCR on iOS or in Expo Go (on-device OCR ships for Android native builds only, see Phase 5A).
 - Image / table cropping and rendering.
 - Social or sharing features, bundled or downloadable exam content.
@@ -67,8 +67,11 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 
 | `app_settings` | User preferences | `key` (`locale`, `welcome_seen`), `value` |
 
+| `deck_sources` | PDF pages behind a deck | `deck_id`, `question_pages`, `key_pages` |
+| `repair_backups` | Questions before the last repair | `deck_id`, `questions` (JSON), `created_at` |
+
 Relations: `decks 1-N questions`, `decks 1-N attempts`, `attempts 1-N attempt_answers`.
-Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all its rows. Reset = insert a new `attempts` row; old rows are never deleted. The PDF itself is not stored.
+Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all its rows. Reset = insert a new `attempts` row; old rows are never deleted. A private copy of each imported PDF is kept in the app sandbox for Smart Repair and deleted with its deck.
 
 ## 6. Roadmap
 
@@ -80,3 +83,16 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 | 4. Offline PDF Bridge + Quiz UI | Local `pdf.js` extractor, import flow, Focus/List and Practice/Exam modes, TR/EN UI (`src/i18n`), one-tap deck start, first-run welcome with a 5-question synthetic sample, 25 MB PDF limit |
 | 5A. Native Android + On-Device OCR | Local Expo module `modules/qslice-ocr` (`PdfRenderer` + bundled ML Kit Latin text recognition, fully offline). Scanned PDFs (no text layer) get a page-range picker; OCR lines are converted to `RawPage` by `src/pdf/ocrAdapter.ts` and parsed by the same pure-TS parser, hardened against OCR noise. Requires a development build (`npx expo run:android`); Expo Go keeps the "scanned PDF" notice |
 | 5B. Release Prep (v1.0.0) | Brand icon, adaptive icon and splash (`assets/`, `app.json`), Apache-2.0 `LICENSE`, `PRIVACY_POLICY.md` (zero data collection), in-app "About, privacy and limits" modal, honest store listing draft (`docs/STORE_LISTING.md`), release `.aab` (`docs/RELEASE.md`). Version 1.0.0, `versionCode` 1 |
+| 6. Smart Repair | Optional second layer on top of the on-device parser (section 7) |
+
+## 7. Smart Repair
+
+- **User-started only.** At most 6 pages (active booklet plus answer key) are rendered on the device (long side
+  1300 px, JPEG 78) and sent to `POST /repair` of the Cloudflare Worker in `worker/`.
+- **Worker:** client header check, per-IP rate limit, OpenAI `gpt-6-luna` with a strict JSON schema, nothing stored.
+- **Merge:** hand-edited questions are never overwritten; the answer changes only when the printed key says so;
+  lost questions are added. The previous questions are backed up and can be restored.
+- **Access:** first repair free, then one rewarded ad per repair (Google AdMob). If no ad loads, one repair a day.
+  A right is consumed only after a successful repair.
+- **Layers:** `src/repair/` (rules, network, ads), `src/config/aiRepair.ts` (settings), Android builds only.
+

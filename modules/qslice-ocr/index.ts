@@ -7,6 +7,8 @@ interface NativeOcr {
   isAvailable(): boolean;
   getPageCount(uri: string): Promise<number>;
   recognizePages(uri: string, startPage: number, endPage: number): Promise<OcrPageResult[]>;
+  /** Missing in builds made before Smart Repair. */
+  renderJpegPages?(uri: string, pages: number[], maxSide: number, quality: number): Promise<string[]>;
   addListener(event: 'onOcrProgress', listener: (progress: OcrProgress) => void): { remove: () => void };
 }
 
@@ -44,4 +46,15 @@ export async function recognizePages(
   } finally {
     subscription?.remove();
   }
+}
+
+export function isPageImageAvailable(): boolean {
+  return isOcrAvailable() && typeof native?.renderJpegPages === 'function';
+}
+
+/** Renders the given 1-based pages as base64 JPEGs, long side `maxSide` pixels. */
+export function renderJpegPages(uri: string, pages: number[], maxSide: number, quality: number): Promise<string[]> {
+  const module = requireNative();
+  if (!module.renderJpegPages) throw new Error('Page rendering is not available in this build.');
+  return module.renderJpegPages(uri, pages, maxSide, quality);
 }

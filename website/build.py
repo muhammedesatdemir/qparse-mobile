@@ -181,7 +181,7 @@ def privacy_page():
     url = BASE + "/privacy/"
     t = EN
     title = "QSlice Privacy Policy / Gizlilik Politikası | Demrivo"
-    desc = "QSlice (com.demrivo.qslice) privacy policy: no servers, no accounts, no ads, no analytics, INTERNET permission removed in release builds, on-device processing. Gizlilik politikası İngilizce ve Türkçe."
+    desc = "QSlice (com.demrivo.qslice) privacy policy: on-device processing, optional cloud Smart Repair, rewarded ads with Google AdMob, no accounts. Gizlilik politikası İngilizce ve Türkçe."
     graph = {"@context": "https://schema.org", "@type": "WebPage", "@id": url, "name": title, "url": url, "inLanguage": ["en", "tr"],
              "dateModified": PRIVACY_UPDATED, "about": {"@type": "SoftwareApplication", "name": "QSlice", "applicationCategory": "EducationalApplication", "operatingSystem": "Android"},
              "publisher": {"@type": "Organization", "name": "Demrivo", "email": EMAIL, "founder": {"@type": "Person", "name": "Muhammed Esat Demir"}}}
@@ -231,7 +231,7 @@ def robots():
 def llms(full):
     l = f"""# QSlice
 
-> QSlice is a free Android app by Demrivo that turns a user's own digital or scanned exam PDF into an offline, resettable multiple-choice quiz. Parsing and OCR run on the device. The release build has no INTERNET permission, no ads, no accounts and no analytics.
+> QSlice is a free Android app by Demrivo that turns a user's own digital or scanned exam PDF into an offline, resettable multiple-choice quiz. Parsing and OCR run on the device. An optional cloud Smart Repair re-reads misread pages; there are no accounts.
 
 - Package: com.demrivo.qslice
 - Publisher: Demrivo (Muhammed Esat Demir), {EMAIL}
@@ -258,9 +258,10 @@ Other features: answer key table matching (including fused number rows), an edit
 
 ## Privacy facts
 
-- No servers, no accounts, no ads, no analytics or telemetry.
-- Release builds remove android.permission.INTERNET at the manifest level; Android blocks all network access for the app.
-- All processing (pdf.js, ML Kit, Tesseract) happens on the device.
+- Import, parsing and OCR (pdf.js, ML Kit, Tesseract) happen on the device and work offline.
+- Smart Repair is optional: only when the user starts it, at most six pages are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
+- The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Google AdMob).
+- No accounts and no first-party analytics.
 - Data lives in the app's private sandbox storage; allowBackup is false.
 - Intended for ages 13 and up; not directed at children under 13.
 - The app ships with no exam content; users import their own files.

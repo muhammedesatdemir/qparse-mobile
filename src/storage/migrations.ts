@@ -49,6 +49,20 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE attempts ADD COLUMN style TEXT NOT NULL DEFAULT 'practice' CHECK (style IN ('practice','exam'));",
   // v4: small key/value store for user preferences (language, welcome flag).
   'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);',
+  // v5: Smart Repair: the PDF pages behind a deck, and the questions as they were before the last repair.
+  `
+  CREATE TABLE deck_sources (
+    deck_id INTEGER PRIMARY KEY REFERENCES decks(id) ON DELETE CASCADE,
+    question_pages TEXT NOT NULL,
+    key_pages TEXT NOT NULL
+  );
+
+  CREATE TABLE repair_backups (
+    deck_id INTEGER PRIMARY KEY REFERENCES decks(id) ON DELETE CASCADE,
+    questions TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

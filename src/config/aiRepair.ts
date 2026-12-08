@@ -1,0 +1,20 @@
+/** Smart Repair settings. Nothing here is secret: the OpenAI key lives only in the Worker. */
+
+/** Set this to the URL printed by `wrangler deploy`. Until then the repair card stays hidden. */
+export const WORKER_URL = 'https://qslice-repair.YOUR-SUBDOMAIN.workers.dev';
+
+export const isWorkerConfigured = (url: string = WORKER_URL): boolean => !url.includes('YOUR-SUBDOMAIN');
+
+export const CLIENT_HEADER = { 'X-App-Client': 'qslice-mobile' } as const;
+
+/** The AdMob app id is configured in `app.json` (it has to be in the Android manifest). */
+export const REWARDED_AD_UNIT_ID = 'ca-app-pub-8744463413836415/6466907123';
+
+/** Must not exceed the Worker's own limit. */
+export const MAX_REPAIR_PAGES = 6;
+/** At most this many of them are answer key pages that hold no questions. */
+export const MAX_KEY_PAGES = 2;
+export const PAGE_IMAGE_MAX_SIDE = 1300;
+export const PAGE_IMAGE_QUALITY = 78;
+export const REPAIR_TIMEOUT_MS = 150_000;
+export const AD_LOAD_TIMEOUT_MS = 20_000;

@@ -3,7 +3,8 @@
 ## Project
 
 QSlice turns a user's own two-column digital exam PDF into an interactive,
-resettable quiz. Everything runs on-device: 100% offline, $0 server cost.
+resettable quiz. Parsing runs on-device and offline. The one online feature is the optional,
+user-started Smart Repair (`worker/`, `src/repair/`, see `docs/SPEC.md` section 7).
 
 Stack: React Native (Expo) + TypeScript, `expo-sqlite`, a pure-TS parser core,
 and a bundled offline `pdf.js` used only to extract text coordinates.
@@ -44,7 +45,8 @@ The PDF extractor (`src/pdf/`) is a thin bridge: PDF in, coordinate items out.
 - Tests use synthetic mock data only. Synthetic PDFs live in `tests/fixtures/synthetic/`.
 - Never hardcode secrets, tokens, or keys. Never read or commit `.env*` or signing files.
 - The app ships with zero exam content. Users import their own files locally.
-- No network calls with user content. No telemetry or analytics in v1.
+- No network calls with user content, except Smart Repair when the user starts it. No first-party telemetry or analytics.
+- The OpenAI key exists only as a Worker secret, never in the app or the repo.
 
 ## Quality Rules
 

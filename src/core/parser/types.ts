@@ -57,6 +57,11 @@ export interface ParsedQuestion {
   warnings: string[];
 }
 
+export interface SourcePages {
+  questions: number[];
+  answerKey: number[];
+}
+
 export interface ParsedExam {
   /** First text line before question 1, or `null`. */
   title: string | null;
@@ -65,6 +70,8 @@ export interface ParsedExam {
     pageCount: number;
     questionCount: number;
     hasAnswerKey: boolean;
+    /** PDF page numbers behind the imported booklet and its answer key. Set by `parseExam`. */
+    sourcePages?: SourcePages;
   };
   /** Exam-level warnings. Question-level ones live on each question. */
   warnings: string[];

@@ -8,6 +8,7 @@ import { toLayoutPage } from './layout';
 import { buildLines } from './lines';
 import { parseQuestions } from './questionParser';
 import { splitBooklets } from './segments';
+import { bookletPageNumbers } from './sourcePages';
 import type { ParsedExam, ParsedQuestion, RawPage, RawTextItem } from './types';
 
 export * from './types';
@@ -50,6 +51,8 @@ export function parseExam(pages: RawPage[]): ParsedExam {
   const warnings: string[] = [];
   const pageLines: string[][] = [];
   const groups: KeyGroup[] = [];
+  /** PDF page numbers that fed each key group (same order as `groups`). */
+  const groupPages: number[][] = [];
   let inKeySection = false;
   let skippingBooklet = false;
   let questionLetter: string | null = null;
@@ -67,7 +70,10 @@ export function parseExam(pages: RawPage[]): ParsedExam {
       // Later booklets bring their own question pages; they belong to neither body nor key.
       body = [];
       if (isQuestionPage(items)) skippingBooklet = true;
-      if (!skippingBooklet) groups[groups.length - 1]?.regions.push(items);
+      if (!skippingBooklet) {
+        groups[groups.length - 1]?.regions.push(items);
+        groupPages[groups.length - 1]?.push(page.pageNumber);
+      }
     } else if (heading) {
       // Every key heading opens a new group, so booklet B's key can never overwrite booklet A's.
       // Text above the heading is body only if it still holds questions; a key page's own title is not.
@@ -76,11 +82,13 @@ export function parseExam(pages: RawPage[]): ParsedExam {
       skippingBooklet = false;
       inKeySection = true;
       groups.push({ letter: headingLetter(items, heading), regions: [items.filter((item) => item.y <= heading.y)] });
+      groupPages.push([page.pageNumber]);
     } else if (looksLikeKeyGrid(items)) {
       // OCR may miss the heading; a page that is mostly bare numbers and letters is still the key.
       inKeySection = true;
       body = [];
       groups.push({ letter: null, regions: [items] });
+      groupPages.push([page.pageNumber]);
     }
     pageLines.push(splitColumns(body, page.width, page.height).flatMap(buildLines));
   }
@@ -99,6 +107,7 @@ export function parseExam(pages: RawPage[]): ParsedExam {
   if (parsed.length === 0) warnings.push('No questions were found.');
 
   let questions = parsed;
+  let answerKeyPages: number[] = [];
   const hasKeySource = groups.length > 0 || compactLines.length > 0;
   if (hasKeySource) {
     const parsedGroups = groups.map((group) => ({ group, result: parseAnswerKey(group.regions, []) }));
@@ -109,6 +118,7 @@ export function parseExam(pages: RawPage[]): ParsedExam {
     );
     const { key, warnings: keyWarnings } = chosen && compactLines.length === 0 ? chosen.result : parseAnswerKey(chosen?.group.regions ?? [], compactLines);
     warnings.push(...keyWarnings);
+    answerKeyPages = chosen ? (groupPages[groups.indexOf(chosen.group)] ?? []) : [];
     questions = parsed.map((question) => applyKey(question, key));
 
     const known = new Set(parsed.map((question) => question.number));
@@ -130,7 +140,15 @@ export function parseExam(pages: RawPage[]): ParsedExam {
   return {
     title: preamble[0] ?? null,
     questions,
-    metadata: { pageCount: pages.length, questionCount: questions.length, hasAnswerKey },
+    metadata: {
+      pageCount: pages.length,
+      questionCount: questions.length,
+      hasAnswerKey,
+      sourcePages: {
+        questions: bookletPageNumbers(pages.map((page) => page.pageNumber), pageLines, bodyLines.length, groupPages.flat()),
+        answerKey: answerKeyPages,
+      },
+    },
     warnings,
   };
 }

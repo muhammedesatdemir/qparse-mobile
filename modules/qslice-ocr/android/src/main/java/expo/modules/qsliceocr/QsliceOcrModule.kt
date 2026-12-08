@@ -40,6 +40,18 @@ class QsliceOcrModule : Module() {
         }
       }
     }
+
+    // Page images for Smart Repair. `pages` are 1-based page numbers.
+    AsyncFunction("renderJpegPages") Coroutine { uri: String, pages: List<Int>, maxSide: Int, quality: Int ->
+      withContext(Dispatchers.IO) {
+        PdfPages.open(context(), uri).use { pdf ->
+          if (pages.any { it < 1 || it > pdf.pageCount }) {
+            throw CodedException("ERR_OCR_RANGE", "Invalid page in $pages of ${pdf.pageCount}.", null)
+          }
+          pages.map { renderPageJpeg(pdf, it, maxSide, quality) }
+        }
+      }
+    }
   }
 
   private fun context() = appContext.reactContext

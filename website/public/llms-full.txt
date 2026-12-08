@@ -1,6 +1,6 @@
 # QSlice
 
-> QSlice is a free Android app by Demrivo that turns a user's own digital or scanned exam PDF into an offline, resettable multiple-choice quiz. Parsing and OCR run on the device. The release build has no INTERNET permission, no ads, no accounts and no analytics.
+> QSlice is a free Android app by Demrivo that turns a user's own digital or scanned exam PDF into an offline, resettable multiple-choice quiz. Parsing and OCR run on the device. An optional cloud Smart Repair re-reads misread pages; there are no accounts.
 
 - Package: com.demrivo.qslice
 - Publisher: Demrivo (Muhammed Esat Demir), support.demrivo@gmail.com
@@ -24,9 +24,10 @@ Other features: answer key table matching (including fused number rows), an edit
 
 ## Privacy facts
 
-- No servers, no accounts, no ads, no analytics or telemetry.
-- Release builds remove android.permission.INTERNET at the manifest level; Android blocks all network access for the app.
-- All processing (pdf.js, ML Kit, Tesseract) happens on the device.
+- Import, parsing and OCR (pdf.js, ML Kit, Tesseract) happen on the device and work offline.
+- Smart Repair is optional: only when the user starts it, at most six pages are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
+- The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Google AdMob).
+- No accounts and no first-party analytics.
 - Data lives in the app's private sandbox storage; allowBackup is false.
 - Intended for ages 13 and up; not directed at children under 13.
 - The app ships with no exam content; users import their own files.
@@ -46,16 +47,16 @@ Turkish: üniversite giriş sınavları, kamu personeli seçme sınavları, aç�
 ## FAQ (English)
 
 ### Can QSlice convert scanned PDFs without internet?
-Yes. On Android, QSlice reads scanned image PDFs with on-device OCR using Google ML Kit Text Recognition and Tesseract. No internet connection is needed, and the release build has no INTERNET permission. OCR can make mistakes, so check scanned questions and fix them in the editor.
+Yes. On Android, QSlice reads scanned image PDFs with on-device OCR using Google ML Kit Text Recognition and Tesseract. No internet connection is needed for this. OCR can make mistakes, so check scanned questions and fix them in the editor.
 
 ### Does QSlice upload my PDFs to a server?
-No. QSlice has no server and the release build removes the INTERNET permission, so the app cannot send data over the network. Your PDFs are read on the device, and questions, answers and attempt history stay in the app's private local database.
+Not on its own. PDFs are read on the device. Only if you start Smart Repair are the pages of that booklet and its answer key (at most six) sent encrypted to a cloud text analysis service (OpenAI API); they are not kept permanently. Questions, answers and history stay on your phone.
 
 ### How does answer key matching work?
 QSlice looks for an answer key table in the PDF, reads question numbers with their letters A–E, and links each answer to its question. Rows where numbers run together are split. If a key is missing or wrong, you can enter or correct answers by hand.
 
 ### Is QSlice free, and does it show ads?
-QSlice is free to install, with zero ads, no account and no analytics. It includes no exam content, so you import your own files. Everything works offline once installed, because the release build needs no network access at all.
+QSlice is free, with no account. Importing and solving work offline. The first Smart Repair is free; after that you can choose to watch a short rewarded ad to run it. It includes no exam content, so you import your own files.
 
 ### What is the difference between Practice Mode and Exam Mode?
 Practice Mode shows green or red feedback and the correct answer right after each choice. Exam Mode hides answers while you work, then shows your score, correct, wrong and blank counts, and an answer review at the end.
@@ -69,16 +70,16 @@ QSlice is an Android app with an English and Turkish interface. It is published 
 ## SSS (Türkçe)
 
 ### QSlice taranmış PDF'leri internetsiz dönüştürebilir mi?
-Evet. Android'de QSlice, taranmış görsel PDF'leri Google ML Kit Text Recognition ve Tesseract ile cihaz içinde OCR yaparak okur. İnternet bağlantısı gerekmez ve yayın sürümünde INTERNET izni yoktur. OCR hata yapabilir, bu yüzden taranmış soruları kontrol edip düzenleyicide düzelt.
+Evet. Android'de QSlice, taranmış görsel PDF'leri Google ML Kit Text Recognition ve Tesseract ile cihaz içinde OCR yaparak okur. Bunun için internet bağlantısı gerekmez. OCR hata yapabilir, bu yüzden taranmış soruları kontrol edip düzenleyicide düzelt.
 
 ### QSlice PDF'lerimi bir sunucuya yükler mi?
-Hayır. QSlice'ın sunucusu yoktur ve yayın sürümü INTERNET iznini kaldırır, bu yüzden uygulama ağ üzerinden veri gönderemez. PDF'lerin cihazda okunur; sorular, cevaplar ve deneme geçmişi uygulamanın özel yerel veritabanında kalır.
+Kendiliğinden hayır. PDF'lerin cihazda okunur. Yalnızca Akıllı Onarımı başlatırsan o kitapçığın ve cevap anahtarının sayfaları (en fazla altı) şifreli olarak bulut tabanlı metin çözümleme servisine (OpenAI API) gönderilir; kalıcı olarak saklanmaz. Sorular, cevaplar ve geçmiş telefonunda kalır.
 
 ### Cevap anahtarı eşleştirme nasıl çalışır?
 QSlice PDF'teki cevap anahtarı tablosunu arar, soru numaralarını A–E harfleriyle okur ve her cevabı sorusuna bağlar. Rakamların yapıştığı satırlar ayrılır. Anahtar eksik ya da yanlışsa cevapları elle girebilir veya düzeltebilirsin.
 
 ### QSlice ücretsiz mi, reklam gösterir mi?
-QSlice'ı yüklemek ücretsizdir; sıfır reklam, hesap ve analitik içerir. Hiçbir sınav içeriğiyle gelmez, kendi dosyalarını içe aktarırsın. Yüklendikten sonra her şey çevrimdışı çalışır, çünkü yayın sürümü hiç ağ erişimi istemez.
+QSlice ücretsizdir, hesap istemez. İçe aktarma ve çözme çevrimdışı çalışır. İlk Akıllı Onarım ücretsizdir; sonrasında istersen kısa bir ödüllü reklam izleyerek çalıştırırsın. Hiçbir sınav içeriğiyle gelmez, kendi dosyalarını içe aktarırsın.
 
 ### Alıştırma Modu ile Sınav Modu arasındaki fark nedir?
 Alıştırma Modu her seçimden hemen sonra yeşil veya kırmızı geri bildirimi ve doğru cevabı gösterir. Sınav Modu çözerken cevapları gizler; sonunda puanını, doğru, yanlış ve boş sayılarını ve cevap incelemesini gösterir.

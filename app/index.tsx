@@ -19,6 +19,7 @@ import { useI18n } from '../src/i18n/LocaleProvider';
 import { importErrorMessage, importPdf } from '../src/pdf/importPdf';
 import type { PageRange } from '../src/pdf/importPdf';
 import { usePdfExtractor } from '../src/pdf/PdfBridge';
+import { deleteSource } from '../src/pdf/sourceStore';
 import { sampleExam } from '../src/sample/sampleExam';
 import {
   deleteDeck,
@@ -146,6 +147,7 @@ export default function Library() {
           onPress: () => {
             (async () => {
               await deleteDeck(await getDatabase(), deck.id);
+              deleteSource(deck.id);
               await refresh();
             })().catch((error: unknown) => dialog.error(t('deleteFailed'), importErrorMessage(error, t)));
           },

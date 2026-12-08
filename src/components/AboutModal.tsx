@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n/LocaleProvider';
 import type { MessageKey } from '../i18n/en';
+import { needsAdPrivacyOptions, showAdPrivacyOptions } from '../repair/ads';
 import { colors, font, layout, radius, space } from '../theme/tokens';
 import { Button } from './Button';
 
@@ -17,6 +19,10 @@ export function AboutModal({ visible, onClose }: { visible: boolean; onClose: ()
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '';
+  const [adChoices, setAdChoices] = useState(false);
+  useEffect(() => {
+    if (visible) void needsAdPrivacyOptions().then(setAdChoices);
+  }, [visible]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
@@ -34,6 +40,9 @@ export function AboutModal({ visible, onClose }: { visible: boolean; onClose: ()
             ))}
             <Text style={styles.own}>{t('aboutOwn')}</Text>
           </ScrollView>
+          {adChoices ? (
+            <Button title={t('adPrivacyChoices')} variant="secondary" onPress={() => void showAdPrivacyOptions().catch(console.warn)} />
+          ) : null}
           <Button title={t('close')} variant="secondary" onPress={onClose} />
         </Pressable>
       </Pressable>

@@ -1,8 +1,9 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { parseExam } from '../core/parser';
-import type { RawPage } from '../core/parser';
+import type { ParsedExam, RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
+import { saveDeckSource } from '../storage/repairs';
 import type { DatabaseClient } from '../storage/client';
 import type { MessageKey, Translate } from '../i18n';
 import { getPageCount, isOcrAvailable, recognizePages } from '../../modules/qslice-ocr';
@@ -12,6 +13,7 @@ import { describeKeyPages, describeOcrEngines, describeOcrPages, describeParsed 
 import { ocrPagesToRawPages } from './ocrAdapter';
 import { repairWithOcr } from './ocrRepair';
 import { shouldAskForRange } from './pageRange';
+import { keepSource } from './sourceStore';
 import { readFileAsBase64 } from './readFile';
 
 /** Import failure with a translatable reason. */
@@ -117,10 +119,22 @@ export async function importPdf(
       throw new ImportError(extracted.scanned ? 'errOcrNoQuestions' : 'errNoQuestions');
     }
     const deckId = await saveParsedExam(db, exam, asset.name);
+    await rememberSource(db, deckId, asset.uri, exam);
 
     return { deckId, title: exam.title ?? asset.name, questionCount: exam.questions.length };
   } finally {
     removeCachedCopy(asset.uri);
+  }
+}
+
+/** Keeps what Smart Repair needs later. Best effort: a deck without it simply offers no repair. */
+async function rememberSource(db: DatabaseClient, deckId: number, uri: string, exam: ParsedExam): Promise<void> {
+  const pages = exam.metadata.sourcePages;
+  if (!pages || pages.questions.length === 0) return;
+  try {
+    if (await keepSource(deckId, uri)) await saveDeckSource(db, deckId, pages);
+  } catch (error) {
+    console.warn('Could not keep the PDF for later repair:', error);
   }
 }
 

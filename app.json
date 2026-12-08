@@ -29,6 +29,14 @@
       "expo-font",
       "./plugins/withReleaseSigning",
       "expo-localization",
+      "./plugins/withAdsProguard",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-8744463413836415~8826632100",
+          "delayAppMeasurementInit": true
+        }
+      ],
       [
         "expo-splash-screen",
         {

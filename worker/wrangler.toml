@@ -1,0 +1,19 @@
+name = "qslice-repair"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Request logs stay off: nothing about a request is kept.
+[observability]
+enabled = false
+
+# Per client IP: 3 repairs per minute. Counted per Cloudflare location, so it is a brake, not an exact quota.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 3
+  period = 60
+
+# The OpenAI key is a secret, never a variable in this file: `npx wrangler secret put OPENAI_API_KEY`

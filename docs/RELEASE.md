@@ -1,20 +1,41 @@
 # Android release
 
-## Build
-
-Development builds keep the INTERNET permission (Metro needs it). A release build removes it, so the OS itself
-guarantees that the app cannot open network connections (see `app.config.js`). Set `QSLICE_RELEASE=1` for the prebuild:
+## Smart Repair Worker
 
 ```
-QSLICE_RELEASE=1 npx expo prebuild --platform android      # PowerShell: $env:QSLICE_RELEASE='1'; npx expo prebuild --platform android
+cd worker
+npm install
+npx wrangler login
+npx wrangler secret put OPENAI_API_KEY   # paste the key at the prompt; never write it to a file
+npx wrangler deploy                      # prints https://qslice-repair.<subdomain>.workers.dev
+```
+
+Put that URL into `WORKER_URL` in `src/config/aiRepair.ts` before building the app; until then the repair card is
+hidden. Set a monthly budget on the OpenAI project: the client header is not a secret and the rate limit only slows abuse.
+
+## Build
+
+`android/` must be regenerated so that the ads configuration is applied and the old INTERNET permission removal
+disappears. `--clean` deletes `android/`: first move any `QSLICE_UPLOAD_*` lines from `android/gradle.properties` to
+`~/.gradle/gradle.properties`, and keep a copy of `android/local.properties`.
+
+```
+npx expo prebuild --platform android --clean
 cd android
 ./gradlew bundleRelease "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
 ```
 
-The larger Metaspace avoids a lint out-of-memory failure in `lintVitalAnalyzeRelease`. Run `prebuild` again without
-`QSLICE_RELEASE` before going back to `npx expo run:android`. `prebuild` also recreates `android/`, so restore `local.properties` afterwards.
+The larger Metaspace avoids a lint out-of-memory failure in `lintVitalAnalyzeRelease`.
 
-After the build, check the merged manifest (`android/app/build/intermediates/merged_manifests/release/`) for the absence of `INTERNET`.
+After the build, check the merged manifest (`android/app/build/intermediates/merged_manifests/release/`) for
+`INTERNET` and the AdMob `APPLICATION_ID`. Test a rewarded ad and one repair with the minified release build.
+
+## AdMob
+
+- `app-ads.txt` must be served from the ROOT of the developer website's domain. The site in `website/public/` is a
+  GitHub project page (`/qparse-mobile/`), so also publish the same line at
+  `https://<user>.github.io/app-ads.txt` from a `<user>.github.io` repository.
+- Create the consent message under AdMob "Privacy & messaging" (needed for the EEA, UK and Switzerland).
 
 Output: `android/app/build/outputs/bundle/release/app-release.aab`.
 

@@ -60,7 +60,7 @@ describe('v3 -> v4 migration and settings', () => {
     await migrate(old, 3);
     const deckId = await saveParsedExam(old, sampleExam('en'), 'x');
     await migrate(old);
-    expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(4);
+    expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(5);
     expect((await getDeckWithQuestions(old, deckId))?.questions).toHaveLength(5);
     expect(await getSetting(old, 'locale')).toBeNull();
   });

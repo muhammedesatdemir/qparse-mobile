@@ -1,7 +1,12 @@
 import type { DatabaseClient } from './client';
 
 /** Known setting keys. */
-export type SettingKey = 'locale' | 'welcome_seen';
+export type SettingKey =
+  | 'locale'
+  | 'welcome_seen'
+  | 'free_smart_repair_used'
+  | 'smart_repair_credits'
+  | 'smart_repair_fallback_day';
 
 export async function getSetting(db: DatabaseClient, key: SettingKey): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key);

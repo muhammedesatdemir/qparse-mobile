@@ -27,6 +27,11 @@ Pods/
 xcuserdata/
 DerivedData/
 
+# --- Cloudflare Worker local state and secrets ---
+.wrangler/
+.dev.vars
+.dev.vars.*
+
 # --- TypeScript / tooling ---
 *.tsbuildinfo
 coverage/
