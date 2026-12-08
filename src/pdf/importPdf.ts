@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { parseExam } from '../core/parser';
+import { findTextDefects, hasReadingDamage, parseExam } from '../core/parser';
 import type { ParsedExam, RawPage } from '../core/parser';
 import { saveParsedExam } from '../storage/decks';
 import { saveDeckSource } from '../storage/repairs';
@@ -65,12 +65,14 @@ async function extractPages(
   asset: { uri: string },
   extract: (base64: string) => Promise<RawPage[]>,
   hooks: ImportHooks,
-): Promise<{ pages: RawPage[]; scanned: boolean } | null> {
+): Promise<{ pages: RawPage[]; scanned: boolean; defective?: boolean } | null> {
   try {
     const pages = await extract(await readFileAsBase64(asset.uri));
     if (!isOcrAvailable()) return { pages, scanned: false };
     const recognize = async (n: number) => ocrPagesToRawPages(await recognizePages(asset.uri, n, n))[0];
-    return { pages: await repairWithOcr(pages, recognize, hooks.onOcrProgress), scanned: false };
+    // Judged before OCR patches the text: a page that needed patching is one worth a second look.
+    const defective = findTextDefects(pages).length > 0;
+    return { pages: await repairWithOcr(pages, recognize, hooks.onOcrProgress), scanned: false, defective };
   } catch (error) {
     const scanned = error instanceof PdfExtractionError && error.code === 'no-text';
     if (!scanned || !isOcrAvailable() || !hooks.choosePageRange) throw error;
@@ -119,7 +121,7 @@ export async function importPdf(
       throw new ImportError(extracted.scanned ? 'errOcrNoQuestions' : 'errNoQuestions');
     }
     const deckId = await saveParsedExam(db, exam, asset.name);
-    await rememberSource(db, deckId, asset.uri, exam);
+    await rememberSource(db, deckId, asset.uri, exam, extracted.defective === true || hasReadingDamage(exam));
 
     return { deckId, title: exam.title ?? asset.name, questionCount: exam.questions.length };
   } finally {
@@ -128,11 +130,11 @@ export async function importPdf(
 }
 
 /** Keeps what Smart Repair needs later. Best effort: a deck without it simply offers no repair. */
-async function rememberSource(db: DatabaseClient, deckId: number, uri: string, exam: ParsedExam): Promise<void> {
+async function rememberSource(db: DatabaseClient, deckId: number, uri: string, exam: ParsedExam, lowConfidence: boolean): Promise<void> {
   const pages = exam.metadata.sourcePages;
   if (!pages || pages.questions.length === 0) return;
   try {
-    if (await keepSource(deckId, uri)) await saveDeckSource(db, deckId, pages);
+    if (await keepSource(deckId, uri)) await saveDeckSource(db, deckId, pages, lowConfidence);
   } catch (error) {
     console.warn('Could not keep the PDF for later repair:', error);
   }

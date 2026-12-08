@@ -12,6 +12,8 @@ import { Button, IconButton } from '../../src/components/Button';
 import { EditQuestionModal } from '../../src/components/EditQuestionModal';
 import { QuestionCard } from '../../src/components/QuestionCard';
 import { QuestionNavigator } from '../../src/components/QuestionNavigator';
+import { RepairFlowHost } from '../../src/components/RepairFlowHost';
+import { RepairStrip } from '../../src/components/RepairStrip';
 import { BottomBar, Screen } from '../../src/components/Screen';
 import { TopBar } from '../../src/components/TopBar';
 import type { OptionLabel } from '../../src/core/parser/types';
@@ -19,6 +21,7 @@ import { useI18n } from '../../src/i18n/LocaleProvider';
 import { answerHaptic } from '../../src/quiz/haptics';
 import { isRevealed, questionStatus } from '../../src/quiz/status';
 import { useQuiz } from '../../src/quiz/useQuiz';
+import { useDeckRepair } from '../../src/repair/useDeckRepair';
 import { getDatabase, startAttempt } from '../../src/storage';
 import type { AttemptMode, StoredQuestion } from '../../src/storage';
 import { colors, font, layout, radius, space } from '../../src/theme/tokens';
@@ -58,6 +61,7 @@ export default function QuizScreen() {
     [answer, report, style, t],
   );
   const edit = useCallback((question: StoredQuestion) => setEditing(question), []);
+  const repair = useDeckRepair(data?.deck.id, reload);
 
   if (failed) return <Screen><TopBar title="QSlice" onBack={() => router.back()} /><Text style={styles.centered}>{t('loadFailed')}</Text></Screen>;
   if (!data) return <Screen><View style={styles.center}><ActivityIndicator color={colors.ink} /></View></Screen>;
@@ -101,7 +105,12 @@ export default function QuizScreen() {
     });
   };
 
-  const modal = <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} />;
+  const modal = (
+    <>
+      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} onRepair={repair.start} />
+      <RepairFlowHost flow={repair.flow} />
+    </>
+  );
 
   if (phase === 'summary') {
     return (
@@ -137,9 +146,11 @@ export default function QuizScreen() {
     );
   }
 
-  const question = questions[Math.min(index, questions.length - 1)];
+  // A revert can remove recovered questions, so the position is clamped.
+  const at = Math.min(index, questions.length - 1);
+  const question = questions[at];
   const progress = summary.total === 0 ? 0 : summary.answered / summary.total;
-  const last = index >= questions.length - 1;
+  const last = at >= questions.length - 1;
 
   return (
     <Screen>
@@ -147,7 +158,7 @@ export default function QuizScreen() {
         <IconButton name="chevron-back" label={t('back')} onPress={() => router.back()} />
         {currentView === 'focus' ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('jumpToQuestion')} onPress={() => setNavigatorOpen(true)} style={styles.counter}>
-            <Text style={styles.counterText}>{index + 1} / {questions.length}</Text>
+            <Text style={styles.counterText}>{at + 1} / {questions.length}</Text>
             <Ionicons name="grid-outline" size={18} color={colors.ink} />
           </Pressable>
         ) : (
@@ -159,17 +170,22 @@ export default function QuizScreen() {
       </View>
       <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>
       {showBanner ? <Banner text={t('bannerNoAnswer', { n: missingAnswers })} onDismiss={() => setBannerDismissed(true)} /> : null}
+      {repair.start && repair.status.suggest ? (
+        <View style={styles.suggestion}>
+          <RepairStrip text={t('repairStrip')} onPress={repair.start} onDismiss={repair.dismissSuggestion} />
+        </View>
+      ) : null}
 
       {currentView === 'focus' && question ? (
         <>
           <ScrollView contentContainerStyle={styles.content}>{cardFor(question, true)}</ScrollView>
           <BottomBar>
-            <Button title={t('previous')} variant="secondary" icon="chevron-back" flex disabled={index === 0} onPress={() => setIndex(index - 1)} />
-            {last ? <Button title={t('finish')} icon="checkmark" flex onPress={confirmFinish} /> : <Button title={t('next')} icon="chevron-forward" flex onPress={() => setIndex(index + 1)} />}
+            <Button title={t('previous')} variant="secondary" icon="chevron-back" flex disabled={at === 0} onPress={() => setIndex(at - 1)} />
+            {last ? <Button title={t('finish')} icon="checkmark" flex onPress={confirmFinish} /> : <Button title={t('next')} icon="chevron-forward" flex onPress={() => setIndex(at + 1)} />}
           </BottomBar>
           <QuestionNavigator
             visible={navigatorOpen}
-            current={index}
+            current={at}
             onPick={setIndex}
             onClose={() => setNavigatorOpen(false)}
             items={questions.map((q) => ({ number: q.number, status: questionStatus(q, answers.get(q.id), revealedFor(q)) }))}
@@ -184,6 +200,7 @@ export default function QuizScreen() {
       <ActionSheet
         visible={menuOpen}
         actions={[
+          ...(repair.start ? [{ label: t('repairTitle'), icon: 'sparkles-outline' as const, onPress: repair.start }] : []),
           { label: t('menuRestart'), icon: 'refresh', onPress: () => void startFresh().catch(report(t('couldNotRestart'))) },
           { label: t('menuFinish'), icon: 'checkmark-done', onPress: confirmFinish },
         ]}
@@ -207,4 +224,5 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.lg },
   list: { padding: space.lg, gap: space.lg },
   stack: { flex: 1, gap: space.sm },
+  suggestion: { marginHorizontal: space.lg, marginTop: space.sm },
 });

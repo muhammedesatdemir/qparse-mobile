@@ -67,7 +67,7 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 
 | `app_settings` | User preferences | `key` (`locale`, `welcome_seen`), `value` |
 
-| `deck_sources` | PDF pages behind a deck | `deck_id`, `question_pages`, `key_pages` |
+| `deck_sources` | PDF pages behind a deck and its repair state | `deck_id`, `question_pages`, `key_pages`, `low_confidence`, `suggestion_dismissed`, `repaired_at` |
 | `repair_backups` | Questions before the last repair | `deck_id`, `questions` (JSON), `created_at` |
 
 Relations: `decks 1-N questions`, `decks 1-N attempts`, `attempts 1-N attempt_answers`.
@@ -87,6 +87,12 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 
 ## 7. Smart Repair
 
+- **One per deck.** After a successful repair (also one that found nothing) the deck offers no further repair,
+  even after a revert.
+- **Entry points:** review screen strip, question edit modal, quiz and library `•••` menus, and a closable hint
+  while solving, shown only when the on-device read left traces of damage. All open the same confirm sheet.
+- **Long booklets:** when more than 6 pages are needed the last question pages are left out; the user is told
+  before and after.
 - **User-started only.** At most 6 pages (active booklet plus answer key) are rendered on the device (long side
   1300 px, JPEG 78) and sent to `POST /repair` of the Cloudflare Worker in `worker/`.
 - **Worker:** client header check, per-IP rate limit, OpenAI `gpt-6-luna` with a strict JSON schema, nothing stored.

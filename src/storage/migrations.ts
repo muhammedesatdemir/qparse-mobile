@@ -63,6 +63,13 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  // v6: one repair per deck, and whether to suggest it while solving.
+  `
+  ALTER TABLE deck_sources ADD COLUMN low_confidence INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE deck_sources ADD COLUMN suggestion_dismissed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE deck_sources ADD COLUMN repaired_at TEXT;
+  UPDATE deck_sources SET repaired_at = (SELECT created_at FROM repair_backups b WHERE b.deck_id = deck_sources.deck_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

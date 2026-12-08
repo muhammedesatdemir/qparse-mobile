@@ -9,24 +9,27 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { colors, font, layout, radius, space } from '../theme/tokens';
 import { useDialog } from './AppDialog';
 import { Button, IconButton } from './Button';
+import { RepairStrip } from './RepairStrip';
 
 interface EditQuestionModalProps {
   question: StoredQuestion | null;
   onClose: () => void;
   /** Called after the change is stored, so the screen can reload. */
   onSaved: () => void;
+  /** Present only while the deck can still be repaired: offers fixing everything at once. */
+  onRepair?: () => void;
 }
 
 /** Quick fix for parser mistakes: text, options, correct option, solution, cancelled flag. */
-export function EditQuestionModal({ question, onClose, onSaved }: EditQuestionModalProps) {
+export function EditQuestionModal({ question, onClose, onSaved, onRepair }: EditQuestionModalProps) {
   return (
     <Modal visible={question !== null} animationType="slide" onRequestClose={onClose}>
-      {question ? <EditForm key={question.id} question={question} onClose={onClose} onSaved={onSaved} /> : null}
+      {question ? <EditForm key={question.id} question={question} onClose={onClose} onSaved={onSaved} onRepair={onRepair} /> : null}
     </Modal>
   );
 }
 
-function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; onClose: () => void; onSaved: () => void }) {
+function EditForm({ question, onClose, onSaved, onRepair }: EditQuestionModalProps & { question: StoredQuestion }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const dialog = useDialog();
@@ -66,6 +69,15 @@ function EditForm({ question, onClose, onSaved }: { question: StoredQuestion; on
         <Text style={styles.title}>{t('editTitle', { n: question.number })}</Text>
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {onRepair ? (
+          <RepairStrip
+            text={t('repairEditStrip')}
+            onPress={() => {
+              onClose();
+              onRepair();
+            }}
+          />
+        ) : null}
         <Field label={t('fieldQuestion')}>
           <TextInput style={[styles.input, styles.multiline]} value={text} onChangeText={setText} multiline />
         </Field>

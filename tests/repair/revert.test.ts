@@ -7,6 +7,7 @@ import { deleteDeck, getDeckWithQuestions, saveParsedExam, updateQuestion } from
 import { migrate } from '../../src/storage/migrations';
 import {
   applyRepair,
+  dismissRepairSuggestion,
   getDeckSource,
   getRepairAccess,
   hasRepairBackup,
@@ -79,11 +80,44 @@ describe('applyRepair and revertRepair', () => {
 
   it('removes source pages and backup with the deck', async () => {
     await saveDeckSource(db, deckId, { questions: [1, 2], answerKey: [3] });
-    expect(await getDeckSource(db, deckId)).toEqual({ questions: [1, 2], answerKey: [3] });
+    expect((await getDeckSource(db, deckId))?.pages).toEqual({ questions: [1, 2], answerKey: [3] });
     await repair();
     await deleteDeck(db, deckId);
     expect(await getDeckSource(db, deckId)).toBeNull();
     expect(await hasRepairBackup(db, deckId)).toBe(false);
+  });
+});
+
+describe('one repair per deck', () => {
+  beforeEach(() => saveDeckSource(db, deckId, { questions: [1, 2], answerKey: [3] }, true));
+
+  it('stays repaired, also after a revert', async () => {
+    expect(await getDeckSource(db, deckId)).toMatchObject({ repaired: false, lowConfidence: true, suggestionDismissed: false });
+    await repair();
+    expect((await getDeckSource(db, deckId))?.repaired).toBe(true);
+    await revertRepair(db, deckId);
+    expect((await getDeckSource(db, deckId))?.repaired).toBe(true);
+  });
+
+  it('counts a repair that changed nothing, without leaving a backup', async () => {
+    await applyRepair(db, deckId, { updates: [], additions: [] });
+    expect((await getDeckSource(db, deckId))?.repaired).toBe(true);
+    expect(await hasRepairBackup(db, deckId)).toBe(false);
+  });
+
+  it('remembers a closed suggestion', async () => {
+    await dismissRepairSuggestion(db, deckId);
+    expect((await getDeckSource(db, deckId))?.suggestionDismissed).toBe(true);
+  });
+
+  it('marks decks repaired before the upgrade from their backup', async () => {
+    const old = createMemoryClient();
+    await migrate(old, 5);
+    const id = await saveParsedExam(old, parseExam(standardExamPages()), 'x');
+    await old.runAsync("INSERT INTO deck_sources (deck_id, question_pages, key_pages) VALUES (?, '[1]', '[]')", id);
+    await old.runAsync("INSERT INTO repair_backups (deck_id, questions, created_at) VALUES (?, '[]', '2026-01-01')", id);
+    await migrate(old);
+    expect((await getDeckSource(old, id))?.repaired).toBe(true);
   });
 });
 

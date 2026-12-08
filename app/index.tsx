@@ -11,6 +11,7 @@ import type { BadgeTone } from '../src/components/Badge';
 import { Button, IconButton } from '../src/components/Button';
 import { ImportLoadingModal } from '../src/components/ImportLoadingModal';
 import { PageRangeModal } from '../src/components/PageRangeModal';
+import { RepairFlowHost } from '../src/components/RepairFlowHost';
 import { LanguageSwitch } from '../src/components/LanguageSwitch';
 import { pressedFeel } from '../src/components/pressed';
 import { BottomBar, Screen } from '../src/components/Screen';
@@ -20,6 +21,8 @@ import { importErrorMessage, importPdf } from '../src/pdf/importPdf';
 import type { PageRange } from '../src/pdf/importPdf';
 import { usePdfExtractor } from '../src/pdf/PdfBridge';
 import { deleteSource } from '../src/pdf/sourceStore';
+import { readDeckRepair } from '../src/repair/deckStore';
+import { useRepairFlow } from '../src/repair/useRepairFlow';
 import { sampleExam } from '../src/sample/sampleExam';
 import {
   deleteDeck,
@@ -40,6 +43,8 @@ interface DeckRow {
   last: { correct: number; total: number } | null;
   /** Newest unfinished attempt that has at least one answer. */
   progress: { answered: number; total: number } | null;
+  /** Smart Repair can be started for this deck. */
+  repairable: boolean;
 }
 
 export default function Library() {
@@ -69,6 +74,8 @@ export default function Library() {
           attempts: attempts.length,
           last: last ? { correct: last.correct, total: last.total } : null,
           progress: open && open.answered > 0 ? { answered: open.answered, total: open.total } : null,
+          // Optional extra: a failure here must not hide the library.
+          repairable: await readDeckRepair(deck.id).then((r) => r.offer !== null, () => false),
         };
       }),
     );
@@ -76,6 +83,8 @@ export default function Library() {
     // Existing users who already have decks never need the welcome view.
     setWelcome(loaded.length === 0 && (await getSetting(db, 'welcome_seen')) === null);
   }, []);
+
+  const repair = useRepairFlow(refresh);
 
   useFocusEffect(
     useCallback(() => {
@@ -159,6 +168,9 @@ export default function Library() {
     { label: t('startExam'), icon: 'timer-outline', onPress: () => void openQuiz(deck.id, { exam: true }).catch((e: unknown) => dialog.error(t('unknownError'), importErrorMessage(e, t))) },
     { label: t('historyOptions'), icon: 'time-outline', onPress: () => router.push(`/deck/${deck.id}`) },
     { label: t('editQuestions'), icon: 'create-outline', onPress: () => router.push(`/deck/questions/${deck.id}`) },
+    ...(rows?.some((row) => row.deck.id === deck.id && row.repairable)
+      ? [{ label: t('repairTitle'), icon: 'sparkles-outline' as const, onPress: () => repair.request(deck.id) }]
+      : []),
     { label: t('deleteDeck'), icon: 'trash-outline', destructive: true, onPress: () => confirmDelete(deck) },
   ];
 
@@ -247,6 +259,7 @@ export default function Library() {
       />
       <AboutModal visible={aboutOpen} onClose={() => setAboutOpen(false)} />
       <ImportLoadingModal visible={importing} progress={ocrProgress} />
+      <RepairFlowHost flow={repair} />
       {bridge}
     </Screen>
   );

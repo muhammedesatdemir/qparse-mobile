@@ -123,21 +123,36 @@ describe('runSmartRepair', () => {
 });
 
 describe('helpers', () => {
-  it('sends at most six pages and never drops the key', () => {
-    const short = pickRepairPages({ questions: [1, 2], answerKey: [3] });
-    expect(short).toEqual({
+  it('sends everything when it fits in six pages', () => {
+    expect(pickRepairPages({ questions: [1, 2], answerKey: [3] })).toEqual({
       picks: [
         { page: 1, kind: 'questions' },
         { page: 2, kind: 'questions' },
         { page: 3, kind: 'answerKey' },
       ],
-      truncated: false,
+      totalPages: 3,
+      questionPages: 2,
+      skippedPages: 0,
+      hasKey: true,
     });
-    const long = pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7, 8], answerKey: [20] });
-    expect(long.picks.map((p) => p.page)).toEqual([1, 2, 3, 4, 5, 20]);
-    expect(long.truncated).toBe(true);
     // A key printed under the last questions is not sent twice.
     expect(pickRepairPages({ questions: [1, 2], answerKey: [2] }).picks).toHaveLength(2);
+  });
+
+  it('leaves out the last question pages of a long booklet but keeps the key', () => {
+    const scope = pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7], answerKey: [20] });
+    expect(scope.picks.map((p) => p.page)).toEqual([1, 2, 3, 4, 5, 20]);
+    expect(scope).toMatchObject({ totalPages: 8, questionPages: 5, skippedPages: 2, hasKey: true });
+  });
+
+  it('keeps a key that sits on a question page beyond the limit', () => {
+    const scope = pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7, 8], answerKey: [8] });
+    expect(scope.picks.map((p) => [p.page, p.kind])).toContainEqual([8, 'answerKey']);
+    expect(scope).toMatchObject({ totalPages: 8, questionPages: 5, skippedPages: 2, hasKey: true });
+  });
+
+  it('reports a long booklet without a key', () => {
+    expect(pickRepairPages({ questions: [1, 2, 3, 4, 5, 6, 7], answerKey: [] })).toMatchObject({ questionPages: 6, skippedPages: 1, hasKey: false });
   });
 
   it('formats the local day', () => {

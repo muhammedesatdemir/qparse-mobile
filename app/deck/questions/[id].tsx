@@ -8,12 +8,12 @@ import { useDialog } from '../../../src/components/AppDialog';
 import { EditQuestionModal } from '../../../src/components/EditQuestionModal';
 import { QuestionCard } from '../../../src/components/QuestionCard';
 import { Screen } from '../../../src/components/Screen';
-import { RepairProgressModal } from '../../../src/components/RepairProgressModal';
-import { SmartRepairCard, hasRepairCard } from '../../../src/components/SmartRepairCard';
+import { RepairFlowHost } from '../../../src/components/RepairFlowHost';
+import { RepairDoneStrip, RepairStrip } from '../../../src/components/RepairStrip';
 import { TopBar } from '../../../src/components/TopBar';
 import { getDatabase, getDeckWithQuestions } from '../../../src/storage';
 import type { Deck, StoredQuestion } from '../../../src/storage';
-import { useSmartRepair } from '../../../src/repair/useSmartRepair';
+import { useDeckRepair } from '../../../src/repair/useDeckRepair';
 import { space } from '../../../src/theme/tokens';
 
 /** Read-only list of parsed questions with the detected answer, plus quick fixes. */
@@ -30,7 +30,12 @@ export default function ReviewQuestions() {
     setData(await getDeckWithQuestions(await getDatabase(), Number(id)));
   }, [id]);
 
-  const repair = useSmartRepair(Number(id), load);
+  const repair = useDeckRepair(Number(id), load);
+  const header = repair.start ? (
+    <RepairStrip text={t('repairStrip')} onPress={repair.start} />
+  ) : repair.status.repaired ? (
+    <RepairDoneStrip canRevert={repair.status.canRevert} onRevert={repair.revert} />
+  ) : undefined;
 
   useFocusEffect(
     useCallback(() => {
@@ -45,11 +50,11 @@ export default function ReviewQuestions() {
         data={data?.questions ?? []}
         keyExtractor={(question) => String(question.id)}
         contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
-        ListHeaderComponent={hasRepairCard(repair) ? <SmartRepairCard repair={repair} /> : undefined}
+        ListHeaderComponent={header}
         renderItem={({ item }) => <QuestionCard question={item} selected={null} reveal onEdit={setEditing} />}
       />
-      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} />
-      <RepairProgressModal stage={repair.stage} />
+      <EditQuestionModal question={editing} onClose={() => setEditing(null)} onSaved={() => void load()} onRepair={repair.start} />
+      <RepairFlowHost flow={repair.flow} />
     </Screen>
   );
 }

@@ -34,22 +34,44 @@ interface QuestionRow {
   edited: number;
 }
 
-export async function saveDeckSource(db: DatabaseClient, deckId: number, pages: SourcePages): Promise<void> {
+export interface DeckSource {
+  pages: SourcePages;
+  /** The on-device read left traces of shifted or lost text. */
+  lowConfidence: boolean;
+  suggestionDismissed: boolean;
+  /** A Smart Repair succeeded once; a deck is never repaired twice. */
+  repaired: boolean;
+}
+
+export async function saveDeckSource(db: DatabaseClient, deckId: number, pages: SourcePages, lowConfidence = false): Promise<void> {
   await db.runAsync(
-    'INSERT OR REPLACE INTO deck_sources (deck_id, question_pages, key_pages) VALUES (?, ?, ?)',
+    'INSERT OR REPLACE INTO deck_sources (deck_id, question_pages, key_pages, low_confidence) VALUES (?, ?, ?, ?)',
     deckId,
     JSON.stringify(pages.questions),
     JSON.stringify(pages.answerKey),
+    lowConfidence ? 1 : 0,
   );
 }
 
-export async function getDeckSource(db: DatabaseClient, deckId: number): Promise<SourcePages | null> {
-  const row = await db.getFirstAsync<{ question_pages: string; key_pages: string }>(
-    'SELECT question_pages, key_pages FROM deck_sources WHERE deck_id = ?',
-    deckId,
-  );
+export async function getDeckSource(db: DatabaseClient, deckId: number): Promise<DeckSource | null> {
+  const row = await db.getFirstAsync<{
+    question_pages: string;
+    key_pages: string;
+    low_confidence: number;
+    suggestion_dismissed: number;
+    repaired_at: string | null;
+  }>('SELECT question_pages, key_pages, low_confidence, suggestion_dismissed, repaired_at FROM deck_sources WHERE deck_id = ?', deckId);
   if (!row) return null;
-  return { questions: JSON.parse(row.question_pages) as number[], answerKey: JSON.parse(row.key_pages) as number[] };
+  return {
+    pages: { questions: JSON.parse(row.question_pages) as number[], answerKey: JSON.parse(row.key_pages) as number[] },
+    lowConfidence: row.low_confidence === 1,
+    suggestionDismissed: row.suggestion_dismissed === 1,
+    repaired: row.repaired_at !== null,
+  };
+}
+
+export async function dismissRepairSuggestion(db: DatabaseClient, deckId: number): Promise<void> {
+  await db.runAsync('UPDATE deck_sources SET suggestion_dismissed = 1 WHERE deck_id = ?', deckId);
 }
 
 /** Recorded verdicts follow the stored key; without a key nothing counts as correct. */
@@ -63,9 +85,18 @@ const recount = (db: DatabaseClient, deckId: number) =>
 const questionRows = (db: DatabaseClient, deckId: number) =>
   db.getAllAsync<QuestionRow>('SELECT * FROM questions WHERE deck_id = ? ORDER BY number', deckId);
 
-/** Backs the deck's questions up and applies the plan, all in one transaction. */
+const markRepaired = (db: DatabaseClient, deckId: number) =>
+  db.runAsync('UPDATE deck_sources SET repaired_at = ? WHERE deck_id = ?', new Date().toISOString(), deckId);
+
+/**
+ * Records a successful repair: marks the deck repaired, and when there is something to change backs the
+ * questions up and applies the plan. All in one transaction.
+ */
 export async function applyRepair(db: DatabaseClient, deckId: number, plan: RepairPlan): Promise<void> {
   await db.withTransactionAsync(async () => {
+    await markRepaired(db, deckId);
+    // Nothing to change: no backup, there would be nothing to go back to.
+    if (plan.updates.length + plan.additions.length === 0) return;
     await db.runAsync(
       'INSERT OR REPLACE INTO repair_backups (deck_id, questions, created_at) VALUES (?, ?, ?)',
       deckId,

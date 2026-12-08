@@ -14,6 +14,7 @@ import type { ParsedExam, ParsedQuestion, RawPage, RawTextItem } from './types';
 export * from './types';
 export { mergeOcr } from './ocrMerge';
 export { findTextDefects } from './quality';
+export { hasReadingDamage } from './confidence';
 export type { PageDefects } from './quality';
 
 /**
