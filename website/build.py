@@ -259,7 +259,7 @@ Other features: answer key table matching (including fused number rows), an edit
 ## Privacy facts
 
 - Import, parsing and OCR (pdf.js, ML Kit, Tesseract) happen on the device and work offline.
-- Smart Repair is optional: only when the user starts it, at most six pages are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
+- Smart Repair is optional: only when the user starts it, pages (at most six pages per repair, up to two repairs per deck) are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
 - The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Google AdMob).
 - No accounts and no first-party analytics.
 - Data lives in the app's private sandbox storage; allowBackup is false.

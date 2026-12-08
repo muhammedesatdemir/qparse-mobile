@@ -30,7 +30,7 @@ unit-tested in isolation with synthetic data.
 
 ## Privacy & Copyright
 
-- Files are read on your device; no account, no first-party analytics. Only if you start Smart Repair are up to six pages sent to a cloud service (see [PRIVACY_POLICY.md](PRIVACY_POLICY.md)).
+- Files are read on your device; no account, no first-party analytics. Only if you start Smart Repair are pages sent to a cloud service, at most six pages per repair, up to two repairs per deck (see [PRIVACY_POLICY.md](PRIVACY_POLICY.md)).
 - Smart Repair uses the Cloudflare Worker in `worker/`; rewarded ads use Google AdMob.
 - The app ships with no exam content. You import only files you already own.
 - This repository contains no real exam PDFs or questions; tests use synthetic data only.

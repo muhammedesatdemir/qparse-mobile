@@ -25,7 +25,7 @@ Other features: answer key table matching (including fused number rows), an edit
 ## Privacy facts
 
 - Import, parsing and OCR (pdf.js, ML Kit, Tesseract) happen on the device and work offline.
-- Smart Repair is optional: only when the user starts it, at most six pages are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
+- Smart Repair is optional: only when the user starts it, pages (at most six pages per repair, up to two repairs per deck) are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
 - The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Google AdMob).
 - No accounts and no first-party analytics.
 - Data lives in the app's private sandbox storage; allowBackup is false.
@@ -50,7 +50,7 @@ Turkish: üniversite giriş sınavları, kamu personeli seçme sınavları, aç�
 Yes. On Android, QSlice reads scanned image PDFs with on-device OCR using Google ML Kit Text Recognition and Tesseract. No internet connection is needed for this. OCR can make mistakes, so check scanned questions and fix them in the editor.
 
 ### Does QSlice upload my PDFs to a server?
-Not on its own. PDFs are read on the device. Only if you start Smart Repair are the pages of that booklet and its answer key (at most six) sent encrypted to a cloud text analysis service (OpenAI API); they are not kept permanently. Questions, answers and history stay on your phone.
+Not on its own. PDFs are read on the device. Only if you start Smart Repair are the pages of that booklet and its answer key (at most six pages per repair, up to two repairs per deck) sent encrypted to a cloud text analysis service (OpenAI API); they are not kept permanently. Questions, answers and history stay on your phone.
 
 ### How does answer key matching work?
 QSlice looks for an answer key table in the PDF, reads question numbers with their letters A–E, and links each answer to its question. Rows where numbers run together are split. If a key is missing or wrong, you can enter or correct answers by hand.
@@ -73,7 +73,7 @@ QSlice is an Android app with an English and Turkish interface. It is published 
 Evet. Android'de QSlice, taranmış görsel PDF'leri Google ML Kit Text Recognition ve Tesseract ile cihaz içinde OCR yaparak okur. Bunun için internet bağlantısı gerekmez. OCR hata yapabilir, bu yüzden taranmış soruları kontrol edip düzenleyicide düzelt.
 
 ### QSlice PDF'lerimi bir sunucuya yükler mi?
-Kendiliğinden hayır. PDF'lerin cihazda okunur. Yalnızca Akıllı Onarımı başlatırsan o kitapçığın ve cevap anahtarının sayfaları (en fazla altı) şifreli olarak bulut tabanlı metin çözümleme servisine (OpenAI API) gönderilir; kalıcı olarak saklanmaz. Sorular, cevaplar ve geçmiş telefonunda kalır.
+Kendiliğinden hayır. PDF'lerin cihazda okunur. Yalnızca Akıllı Onarımı başlatırsan o kitapçığın ve cevap anahtarının sayfaları (onarım başına en fazla altı sayfa, deste başına en fazla iki onarım) şifreli olarak bulut tabanlı metin çözümleme servisine (OpenAI API) gönderilir; kalıcı olarak saklanmaz. Sorular, cevaplar ve geçmiş telefonunda kalır.
 
 ### Cevap anahtarı eşleştirme nasıl çalışır?
 QSlice PDF'teki cevap anahtarı tablosunu arar, soru numaralarını A–E harfleriyle okur ve her cevabı sorusuna bağlar. Rakamların yapıştığı satırlar ayrılır. Anahtar eksik ya da yanlışsa cevapları elle girebilir veya düzeltebilirsin.
