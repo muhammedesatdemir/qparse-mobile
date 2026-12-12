@@ -64,7 +64,8 @@ internal class PageOcr(private val context: Context) : AutoCloseable {
       region?.let { keyRegion ->
         readKeyZoomed(page, keyRegion, scale, pieces, notes)?.let { pieces = mergeKeyPasses(pieces, it, keyRegion) }
       }
-      tess?.clear()
+      // The backing field: the lazy getter would start the engine on a page that never needed it.
+      tessEngine?.clear()
 
       return mapOf(
         "pageNumber" to pageNumber,

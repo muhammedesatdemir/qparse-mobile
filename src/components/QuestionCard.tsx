@@ -35,10 +35,12 @@ export const QuestionCard = memo(function QuestionCard({ question, selected, rev
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.number}>{t('questionNumber', { n: question.number })}</Text>
-        {question.isCancelled ? <Badge label={t('cancelledBadge')} tone="warn" /> : null}
-        {question.edited ? <Badge label={t('editedBadge')} tone="neutral" /> : null}
-        <View style={styles.spacer} />
+        {/* Wraps on narrow screens, so two badges never push the edit button off the card. */}
+        <View style={styles.labels}>
+          <Text style={styles.number}>{t('questionNumber', { n: question.number })}</Text>
+          {question.isCancelled ? <Badge label={t('cancelledBadge')} tone="warn" /> : null}
+          {question.edited ? <Badge label={t('editedBadge')} tone="neutral" /> : null}
+        </View>
         {onEdit ? <IconButton name="create-outline" label={t('editQuestion')} onPress={() => onEdit(question)} color={colors.faint} /> : null}
       </View>
       <Text style={styles.stem}>{question.text}</Text>
@@ -68,7 +70,7 @@ export const QuestionCard = memo(function QuestionCard({ question, selected, rev
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.md, borderWidth: 1, borderColor: colors.border, ...shadow },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  spacer: { flex: 1 },
+  labels: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   number: { fontSize: font.small, fontWeight: '700', color: colors.muted, letterSpacing: 0.3 },
   stem: { fontSize: font.body + 1, lineHeight: 24, fontWeight: '600', color: colors.text },
   note: { color: colors.warn, fontSize: font.small },

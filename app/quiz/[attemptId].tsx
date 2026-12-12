@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   counter: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.border },
   counterText: { fontSize: font.body, fontWeight: '700', color: colors.ink },
-  answeredText: { fontSize: font.body, fontWeight: '700', color: colors.ink, paddingHorizontal: space.sm },
+  answeredText: { flexShrink: 1, fontSize: font.body, fontWeight: '700', color: colors.ink, paddingHorizontal: space.sm },
   track: { height: 3, backgroundColor: colors.border },
   fill: { height: 3, backgroundColor: colors.accent },
   content: { padding: space.lg, gap: space.lg },
