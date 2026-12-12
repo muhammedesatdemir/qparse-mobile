@@ -9,6 +9,8 @@ import type { SheetAction } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
 import type { BadgeTone } from '../src/components/Badge';
 import { Button, IconButton } from '../src/components/Button';
+import { CourseFilter } from '../src/components/CourseFilter';
+import { EditDeckModal } from '../src/components/EditDeckModal';
 import { ImportLoadingModal } from '../src/components/ImportLoadingModal';
 import { PageRangeModal } from '../src/components/PageRangeModal';
 import { RepairFlowHost } from '../src/components/RepairFlowHost';
@@ -17,6 +19,8 @@ import { pressedFeel } from '../src/components/pressed';
 import { BottomBar, Screen } from '../src/components/Screen';
 import { WelcomeView } from '../src/components/WelcomeView';
 import { useI18n } from '../src/i18n/LocaleProvider';
+import { filterOptions, keepFilter, listCategories, matchesFilter } from '../src/library/categories';
+import type { CategoryFilter } from '../src/library/categories';
 import { importErrorMessage, importPdf } from '../src/pdf/importPdf';
 import type { PageRange, SectionChoice } from '../src/pdf/importPdf';
 import { usePdfExtractor } from '../src/pdf/PdfBridge';
@@ -60,6 +64,9 @@ export default function Library() {
   const [rangeRequest, setRangeRequest] = useState<{ pageCount: number; resolve: (range: PageRange | null) => void } | null>(null);
   const [menuDeck, setMenuDeck] = useState<Deck | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [editDeck, setEditDeck] = useState<Deck | null>(null);
+  const [filter, setFilter] = useState<CategoryFilter>(null);
+  const deckCategories = rows?.map((row) => row.deck.category) ?? [];
 
   const refresh = useCallback(async () => {
     const db = await getDatabase();
@@ -80,6 +87,7 @@ export default function Library() {
       }),
     );
     setRows(loaded);
+    setFilter((current) => keepFilter(current, filterOptions(loaded.map((row) => row.deck.category))));
     // Existing users who already have decks never need the welcome view.
     setWelcome(loaded.length === 0 && (await getSetting(db, 'welcome_seen')) === null);
   }, []);
@@ -154,6 +162,8 @@ export default function Library() {
         chooseSections,
       });
       if (!result) return;
+      // A new deck has no course: a course filter would hide it.
+      setFilter(null);
       await markWelcomeSeen();
       // Several new decks: stay in the library, where all of them are listed.
       if (result.deckCount > 1) await refresh();
@@ -163,6 +173,7 @@ export default function Library() {
   const onSample = () =>
     guard(t('importFailed'), async () => {
       const deckId = await saveParsedExam(await getDatabase(), sampleExam(locale), t('sampleSource'));
+      setFilter(null);
       await markWelcomeSeen();
       await openQuiz(deckId);
     });
@@ -192,6 +203,7 @@ export default function Library() {
     { label: t('startExam'), icon: 'timer-outline', onPress: () => void openQuiz(deck.id, { exam: true }).catch((e: unknown) => dialog.error(t('unknownError'), importErrorMessage(e, t))) },
     { label: t('historyOptions'), icon: 'time-outline', onPress: () => router.push(`/deck/${deck.id}`) },
     { label: t('editQuestions'), icon: 'create-outline', onPress: () => router.push(`/deck/questions/${deck.id}`) },
+    { label: t('editDeck'), icon: 'pricetag-outline', onPress: () => setEditDeck(deck) },
     ...(rows?.some((row) => row.deck.id === deck.id && row.repairable)
       ? [{ label: t('repairTitle'), icon: 'sparkles-outline' as const, onPress: () => repair.request(deck.id) }]
       : []),
@@ -222,8 +234,9 @@ export default function Library() {
         <WelcomeView busy={busy} onImport={() => void onImport()} onSample={() => void onSample()} onSkip={() => void markWelcomeSeen().catch(() => setWelcome(false))} />
       ) : (
         <>
+          <CourseFilter options={filterOptions(deckCategories)} selected={filter} onSelect={setFilter} />
           <FlatList
-            data={rows ?? []}
+            data={rows?.filter((row) => matchesFilter(row.deck.category, filter)) ?? []}
             keyExtractor={(row) => String(row.deck.id)}
             contentContainerStyle={styles.list}
             ListEmptyComponent={
@@ -243,6 +256,7 @@ export default function Library() {
                 onPress={() => void openQuiz(item.deck.id).catch((e: unknown) => dialog.error(t('unknownError'), importErrorMessage(e, t)))}
               >
                 <View style={styles.cardBody}>
+                  {item.deck.category ? <Text style={styles.course} numberOfLines={1}>{item.deck.category}</Text> : null}
                   <Text style={styles.cardTitle} numberOfLines={2}>{item.deck.title}</Text>
                   <View style={styles.badges}>
                     <Badge label={plural('questions', item.deck.questionCount)} />
@@ -253,7 +267,6 @@ export default function Library() {
                       <View style={[styles.progressFill, { width: `${Math.round((item.progress.answered / Math.max(item.progress.total, 1)) * 100)}%` }]} />
                     </View>
                   ) : null}
-                  <Text style={styles.source} numberOfLines={1}>{item.deck.sourceName}</Text>
                 </View>
                 <IconButton name="ellipsis-horizontal" label={t('moreOptions')} onPress={() => setMenuDeck(item.deck)} />
               </Pressable>
@@ -281,6 +294,12 @@ export default function Library() {
           setRangeRequest(null);
         }}
       />
+      <EditDeckModal
+        deck={editDeck}
+        categories={listCategories(deckCategories)}
+        onClose={() => setEditDeck(null)}
+        onSaved={() => void refresh().catch((error: unknown) => dialog.error(t('databaseError'), importErrorMessage(error, t)))}
+      />
       <AboutModal visible={aboutOpen} onClose={() => setAboutOpen(false)} />
       <ImportLoadingModal visible={importing} progress={ocrProgress} />
       <RepairFlowHost flow={repair} />
@@ -302,7 +321,7 @@ const styles = StyleSheet.create({
   cardBody: { flex: 1, gap: space.sm },
   cardTitle: { fontSize: font.body + 1, fontWeight: '700', color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  source: { color: colors.faint, fontSize: 12 },
+  course: { color: colors.accent, fontSize: font.small, fontWeight: '700' },
   progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.tint, overflow: 'hidden' },
   progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.accent },
 });

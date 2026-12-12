@@ -43,6 +43,10 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 8. **Several tests in one PDF (v1.2):** when numbering restarts at 1 (shuffled booklets, separate unit tests),
    the user imports the first block only or every block as its own deck, each with its own answer key and source
    pages. A block whose key cannot be told apart gets none. A single test imports without any question.
+9. **Deck name and course (v1.3):** from the library `•••` menu a deck can be renamed and put in one course, or taken
+   out of it; importing asks nothing new. Once a deck has a course, chips above the library filter by it (all, each
+   course, decks without one). Courses are flat: no folders, no several tags, no bulk editing. Renaming changes
+   only the shown name, never the source file name or the stored PDF.
 
 ## 4. Non-Goals & Post-MVP
 
@@ -63,7 +67,7 @@ Local PDF -> Offline Extractor (pdf.js) -> Pure TS Parser -> SQLite -> Quiz UI
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `decks` | One imported PDF | `id`, `title`, `source_name`, `question_count`, `created_at` |
+| `decks` | One imported PDF | `id`, `title`, `category` (course, nullable), `source_name`, `question_count`, `created_at` |
 | `questions` | Parsed question | `id`, `deck_id`, `number`, `text`, `options` (JSON `A-E`), `correct_option`, `explanation`, `is_cancelled`, `edited` |
 | `attempts` | One run through a deck | `id`, `deck_id`, `mode` (`focus`/`list`), `style` (`practice`/`exam`), `started_at`, `finished_at` |
 | `attempt_answers` | User's answer per question | `attempt_id`, `question_id`, `selected_option`, `is_correct`, `answered_at` |

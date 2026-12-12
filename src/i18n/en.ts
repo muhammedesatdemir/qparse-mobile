@@ -45,6 +45,16 @@ export const en = {
   deleteDeckBody: '"{title}" and all its attempts will be removed.',
   deleteFailed: 'Delete failed',
 
+  // Deck name and course
+  editDeck: 'Edit Name & Course',
+  deckName: 'Name',
+  deckNameRequired: 'Enter a name.',
+  course: 'Course',
+  courseNew: 'New course name',
+  courseAll: 'All',
+  courseUnassigned: 'No course',
+  couldNotSaveDeck: 'Could not save',
+
   importingTitle: 'Analyzing PDF...',
   importingBody: 'On-device, offline',
 

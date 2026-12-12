@@ -1,9 +1,12 @@
 import type { OptionLabel, ParsedExam, ParsedOption } from '../core/parser/types';
+import { categoryKey, cleanCategory, cleanText, listCategories } from '../library/categories';
 import type { DatabaseClient } from './client';
 
 export interface Deck {
   id: number;
   title: string;
+  /** Course the user put the deck in. */
+  category: string | null;
   sourceName: string;
   questionCount: number;
   createdAt: string;
@@ -34,6 +37,7 @@ export interface QuestionPatch {
 interface DeckRow {
   id: number;
   title: string;
+  category: string | null;
   source_name: string;
   question_count: number;
   created_at: string;
@@ -54,6 +58,7 @@ interface QuestionRow {
 const toDeck = (row: DeckRow): Deck => ({
   id: row.id,
   title: row.title,
+  category: row.category,
   sourceName: row.source_name,
   questionCount: row.question_count,
   createdAt: row.created_at,
@@ -122,6 +127,32 @@ export async function getDeckWithQuestions(
     deckId,
   );
   return { deck: toDeck(deck), questions: rows.map(toQuestion) };
+}
+
+/**
+ * Renames a deck and sets or clears its course. A course another deck already has keeps that spelling.
+ * The source file name and everything tied to the deck id stay as they are.
+ */
+export async function updateDeck(
+  db: DatabaseClient,
+  deckId: number,
+  changes: { title: string; category: string | null },
+): Promise<void> {
+  const title = cleanText(changes.title);
+  if (title === '') throw new Error('A deck needs a name.');
+
+  let category = cleanCategory(changes.category);
+  if (category !== null) {
+    const others = await db.getAllAsync<{ category: string }>(
+      'SELECT category FROM decks WHERE id != ? AND category IS NOT NULL',
+      deckId,
+    );
+    const key = categoryKey(category);
+    category = listCategories(others.map((row) => row.category)).find((name) => categoryKey(name) === key) ?? category;
+  }
+
+  const result = await db.runAsync('UPDATE decks SET title = ?, category = ? WHERE id = ?', title, category, deckId);
+  if (result.changes === 0) throw new Error(`Deck ${deckId} not found.`);
 }
 
 /** Deletes a deck; questions, attempts and answers go with it (ON DELETE CASCADE). */

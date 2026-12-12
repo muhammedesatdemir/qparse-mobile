@@ -86,6 +86,8 @@ const MIGRATIONS: string[] = [
     END
   WHERE repaired_at IS NOT NULL;
   `,
+  // v8: the course a deck belongs to; NULL means none.
+  'ALTER TABLE decks ADD COLUMN category TEXT;',
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

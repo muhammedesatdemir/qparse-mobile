@@ -17,9 +17,11 @@ import {
   getDeckWithQuestions,
   listDecks,
   saveParsedExam,
+  updateDeck,
   updateQuestion,
 } from '../../src/storage/decks';
 import { SCHEMA_VERSION, migrate } from '../../src/storage/migrations';
+import { getDeckSource, saveDeckSource } from '../../src/storage/repairs';
 import { standardExamPages } from '../parser/builders';
 import { createMemoryClient } from './memoryClient';
 
@@ -202,6 +204,66 @@ describe('deleteDeck', () => {
   });
 });
 
+describe('deck name and course', () => {
+  const deckOf = async (deckId: number) => (await getDeckWithQuestions(db, deckId))!.deck;
+
+  it('upgrades a v7 database in place and leaves old decks without a course', async () => {
+    const old = createMemoryClient();
+    await migrate(old, 7);
+    await old.runAsync("INSERT INTO decks (title, source_name, question_count, created_at) VALUES ('Old', 'old.pdf', 1, 'then')");
+    await old.runAsync("INSERT INTO questions (deck_id, number, text, options, correct_option) VALUES (1, 1, 'Old stem?', '[]', 'A')");
+    await old.runAsync("INSERT INTO attempts (deck_id, mode, started_at) VALUES (1, 'focus', 'then')");
+    await saveDeckSource(old, 1, { questions: [1, 2], answerKey: [3] });
+    await migrate(old);
+
+    expect((await listDecks(old))[0]).toEqual({ id: 1, title: 'Old', category: null, sourceName: 'old.pdf', questionCount: 1, createdAt: 'then' });
+    expect((await getDeckWithQuestions(old, 1))!.questions).toHaveLength(1);
+    expect(await listAttempts(old, 1)).toHaveLength(1);
+    expect((await getDeckSource(old, 1))?.pages).toEqual({ questions: [1, 2], answerKey: [3] });
+  });
+
+  it('renames a deck without touching its source, questions, attempts or source pages', async () => {
+    const deckId = await saveStandardDeck();
+    await saveDeckSource(db, deckId, { questions: [1], answerKey: [2] });
+    const attemptId = await startAttempt(db, deckId, 'focus');
+    const before = (await getDeckWithQuestions(db, deckId))!;
+
+    await updateDeck(db, deckId, { title: '  Week 1 \n Review ', category: 'Sample Course' });
+
+    const after = (await getDeckWithQuestions(db, deckId))!;
+    expect(after.deck).toEqual({ ...before.deck, title: 'Week 1 Review', category: 'Sample Course' });
+    expect(after.questions).toEqual(before.questions);
+    expect((await listAttempts(db, deckId)).map((a) => a.id)).toEqual([attemptId]);
+    expect((await getDeckSource(db, deckId))?.pages).toEqual({ questions: [1], answerKey: [2] });
+  });
+
+  it('removes a course', async () => {
+    const deckId = await saveStandardDeck();
+    await updateDeck(db, deckId, { title: 'Deck', category: 'Tarih' });
+    await updateDeck(db, deckId, { title: 'Deck', category: '  ' });
+    expect((await deckOf(deckId)).category).toBeNull();
+  });
+
+  it('keeps the spelling another deck uses, and lets the only deck of a course respell it', async () => {
+    const first = await saveStandardDeck();
+    const second = await saveStandardDeck();
+    await updateDeck(db, first, { title: 'One', category: 'ingilizce' });
+
+    await updateDeck(db, first, { title: 'One', category: 'İngilizce' });
+    expect((await deckOf(first)).category).toBe('İngilizce');
+
+    await updateDeck(db, second, { title: 'Two', category: 'INGILIZCE' });
+    expect((await deckOf(second)).category).toBe('İngilizce');
+  });
+
+  it('rejects an empty name and an unknown deck', async () => {
+    const deckId = await saveStandardDeck();
+    await expect(updateDeck(db, deckId, { title: '   ', category: null })).rejects.toThrow(/name/);
+    expect((await deckOf(deckId)).title).toBe('Sample Practice Exam');
+    await expect(updateDeck(db, 999, { title: 'Ghost', category: null })).rejects.toThrow(/not found/);
+  });
+});
+
 describe('v1 -> v2 migration and explanations', () => {
   it('upgrades an existing v1 database in place and keeps its rows', async () => {
     const old = createMemoryClient();
@@ -216,7 +278,7 @@ describe('v1 -> v2 migration and explanations', () => {
     await migrate(old); // idempotent
 
     expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     const stored = (await getDeckWithQuestions(old, 1))!.questions[0];
     expect(stored).toMatchObject({ text: 'Old stem?', correctOption: 'A', explanation: null });
   });

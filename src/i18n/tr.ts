@@ -46,6 +46,15 @@ export const tr: Dictionary = {
   deleteDeckBody: '"{title}" ve tüm denemeleri silinecek.',
   deleteFailed: 'Silinemedi',
 
+  editDeck: 'Ad ve Ders Düzenle',
+  deckName: 'Ad',
+  deckNameRequired: 'Bir ad yaz.',
+  course: 'Ders',
+  courseNew: 'Yeni ders adı',
+  courseAll: 'Tümü',
+  courseUnassigned: 'Dersi Yok',
+  couldNotSaveDeck: 'Kaydedilemedi',
+
   importingTitle: 'PDF analiz ediliyor...',
   importingBody: 'Cihaz içinde, çevrimdışı',
 

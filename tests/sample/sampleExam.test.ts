@@ -4,7 +4,7 @@ import { sampleExam } from '../../src/sample/sampleExam';
 import { findOrStartAttempt, finishAttempt, getAttempt } from '../../src/storage/attempts';
 import type { DatabaseClient } from '../../src/storage/client';
 import { getDeckWithQuestions, saveParsedExam } from '../../src/storage/decks';
-import { migrate } from '../../src/storage/migrations';
+import { SCHEMA_VERSION, migrate } from '../../src/storage/migrations';
 import { getSetting, setSetting } from '../../src/storage/settings';
 import { createMemoryClient } from '../storage/memoryClient';
 
@@ -60,7 +60,7 @@ describe('v3 -> v4 migration and settings', () => {
     await migrate(old, 3);
     const deckId = await saveParsedExam(old, sampleExam('en'), 'x');
     await migrate(old);
-    expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(7);
+    expect((await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version).toBe(SCHEMA_VERSION);
     expect((await getDeckWithQuestions(old, deckId))?.questions).toHaveLength(5);
     expect(await getSetting(old, 'locale')).toBeNull();
   });
