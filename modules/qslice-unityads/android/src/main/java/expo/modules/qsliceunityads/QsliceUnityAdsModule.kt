@@ -22,7 +22,7 @@ class QsliceUnityAdsModule : Module() {
       val context = appContext.reactContext
       if (context == null) {
         promise.reject("ERR_UNITY_CONTEXT", "The app context is not available.", null)
-      } else if (UnityAds.isInitialized()) {
+      } else if (UnityAds.isInitialized) {
         promise.resolve(null)
       } else {
         UnityAds.initialize(context, gameId, testMode, object : IUnityAdsInitializationListener {
