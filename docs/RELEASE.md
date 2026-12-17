@@ -32,8 +32,12 @@ After the build, check the merged manifest (`android/app/build/intermediates/mer
 
 ## Unity Ads
 
-- `app-ads.txt` in `website/public/` still holds the former Google line. Replace it with the line from the Unity
-  dashboard before release, if Unity requires one for the store listing.
+- `app-ads.txt` in `website/public/` holds the Unity Ads lines (updated 2026-12-17); the former Google line is gone.
+  Re-copy the list from the Unity dashboard if Unity changes it.
+- Ad networks fetch `app-ads.txt` from the root of the developer website domain listed on the Play listing, so
+  the file must be reachable at `https://muhammedesatdemir.github.io/app-ads.txt`. This repo's Pages site is a project
+  site served under `/qparse-mobile/`, so that root URL needs the Play developer website set to the root domain
+  and the file published there (a `muhammedesatdemir.github.io` user-site repo or a custom domain).
 - No consent screen is built in yet; re-check EEA, UK and Switzerland requirements before widening distribution.
 
 Output: `android/app/build/outputs/bundle/release/app-release.aab`.

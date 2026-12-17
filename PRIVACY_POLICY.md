@@ -1,6 +1,6 @@
 # QSlice Privacy Policy / Gizlilik Politikası
 
-Last updated / Son güncelleme: 2026-12-08
+Last updated / Son güncelleme: 2026-12-17
 
 ## English
 
@@ -24,7 +24,7 @@ Do not run Smart Repair on pages that contain personal or confidential informati
 
 After your first free Smart Repair, you can choose to watch a rewarded ad to run it again. Ads are provided by Unity Ads. To deliver and measure ads and prevent fraud, Unity may collect information such as your advertising ID, IP address, approximate location derived from it, ad interactions and diagnostic data.
 
-You can reset or delete your advertising ID in Android settings. Google's privacy policy: https://policies.google.com/privacy
+You can reset or delete your advertising ID in Android settings. Unity's privacy policy: https://unity.com/legal/privacy-policy
 
 ### What we collect
 
@@ -76,7 +76,7 @@ Kişisel veya gizli bilgi içeren sayfalarda Akıllı Onarımı çalıştırma.
 
 İlk ücretsiz Akıllı Onarımdan sonra, yeniden çalıştırmak için ödüllü reklam izlemeyi seçebilirsin. Reklamlar Unity Ads tarafından sunulur. Unity, reklam sunmak, ölçmek ve sahteciliği önlemek için reklam kimliği, IP adresi, bundan türetilen yaklaşık konum, reklam etkileşimleri ve tanılama verileri gibi bilgileri toplayabilir.
 
-Reklam kimliğini Android ayarlarından sıfırlayabilir veya silebilirsin. Google gizlilik politikası: https://policies.google.com/privacy
+Reklam kimliğini Android ayarlarından sıfırlayabilir veya silebilirsin. Unity gizlilik politikası: https://unity.com/legal/privacy-policy
 
 ### Topladıklarımız
 
