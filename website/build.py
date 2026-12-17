@@ -181,7 +181,7 @@ def privacy_page():
     url = BASE + "/privacy/"
     t = EN
     title = "QSlice Privacy Policy / Gizlilik Politikası | Demrivo"
-    desc = "QSlice (com.demrivo.qslice) privacy policy: on-device processing, optional cloud Smart Repair, rewarded ads with Google AdMob, no accounts. Gizlilik politikası İngilizce ve Türkçe."
+    desc = "QSlice (com.demrivo.qslice) privacy policy: on-device processing, optional cloud Smart Repair, rewarded ads with Unity Ads, no accounts. Gizlilik politikası İngilizce ve Türkçe."
     graph = {"@context": "https://schema.org", "@type": "WebPage", "@id": url, "name": title, "url": url, "inLanguage": ["en", "tr"],
              "dateModified": PRIVACY_UPDATED, "about": {"@type": "SoftwareApplication", "name": "QSlice", "applicationCategory": "EducationalApplication", "operatingSystem": "Android"},
              "publisher": {"@type": "Organization", "name": "Demrivo", "email": EMAIL, "founder": {"@type": "Person", "name": "Muhammed Esat Demir"}}}
@@ -260,7 +260,7 @@ Other features: answer key table matching (including fused number rows), an edit
 
 - Import, parsing and OCR (pdf.js, ML Kit, Tesseract) happen on the device and work offline.
 - Smart Repair is optional: only when the user starts it, pages (at most six pages per repair, up to five repairs per deck depending on its length) are sent encrypted to a cloud text analysis service (OpenAI API) and are not kept permanently.
-- The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Google AdMob).
+- The first Smart Repair is free; later ones are unlocked by an opt-in rewarded ad (Unity Ads).
 - No accounts and no first-party analytics.
 - Data lives in the app's private sandbox storage; allowBackup is false.
 - Intended for ages 13 and up; not directed at children under 13.

@@ -22,7 +22,7 @@ Do not run Smart Repair on pages that contain personal or confidential informati
 
 ### Advertising
 
-After your first free Smart Repair, you can choose to watch a rewarded ad to run it again. Ads are provided by Google AdMob. To deliver and measure ads and prevent fraud, Google may collect information such as your advertising ID, IP address, approximate location derived from it, ad interactions and diagnostic data. Where the law requires it, you are asked for consent first and can change your choice in the app.
+After your first free Smart Repair, you can choose to watch a rewarded ad to run it again. Ads are provided by Unity Ads. To deliver and measure ads and prevent fraud, Unity may collect information such as your advertising ID, IP address, approximate location derived from it, ad interactions and diagnostic data.
 
 You can reset or delete your advertising ID in Android settings. Google's privacy policy: https://policies.google.com/privacy
 
@@ -74,7 +74,7 @@ Kişisel veya gizli bilgi içeren sayfalarda Akıllı Onarımı çalıştırma.
 
 ### Reklamlar
 
-İlk ücretsiz Akıllı Onarımdan sonra, yeniden çalıştırmak için ödüllü reklam izlemeyi seçebilirsin. Reklamlar Google AdMob tarafından sunulur. Google, reklam sunmak, ölçmek ve sahteciliği önlemek için reklam kimliği, IP adresi, bundan türetilen yaklaşık konum, reklam etkileşimleri ve tanılama verileri gibi bilgileri toplayabilir. Yasanın gerektirdiği yerlerde önce onayın istenir ve tercihini uygulamadan değiştirebilirsin.
+İlk ücretsiz Akıllı Onarımdan sonra, yeniden çalıştırmak için ödüllü reklam izlemeyi seçebilirsin. Reklamlar Unity Ads tarafından sunulur. Unity, reklam sunmak, ölçmek ve sahteciliği önlemek için reklam kimliği, IP adresi, bundan türetilen yaklaşık konum, reklam etkileşimleri ve tanılama verileri gibi bilgileri toplayabilir.
 
 Reklam kimliğini Android ayarlarından sıfırlayabilir veya silebilirsin. Google gizlilik politikası: https://policies.google.com/privacy
 

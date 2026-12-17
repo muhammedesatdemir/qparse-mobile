@@ -8,8 +8,11 @@ export const isWorkerConfigured = (url: string = WORKER_URL): boolean => url.sta
 
 export const CLIENT_HEADER = { 'X-App-Client': 'qslice-mobile' } as const;
 
-/** The AdMob app id is configured in `app.json` (it has to be in the Android manifest). */
-export const REWARDED_AD_UNIT_ID = 'ca-app-pub-8744463413836415/6466907123';
+/** Unity Ads (Android). These ids are public; they identify the app, they are not secrets. */
+export const UNITY_GAME_ID = '800538751';
+export const UNITY_REWARDED_PLACEMENT_ID = 'BP_Rewarded_Android';
+/** Defined for later; no screen shows an interstitial. */
+export const UNITY_INTERSTITIAL_PLACEMENT_ID = 'BP_Interstitial_Android';
 
 /** Must not exceed the Worker's own limit. */
 export const MAX_REPAIR_PAGES = 6;

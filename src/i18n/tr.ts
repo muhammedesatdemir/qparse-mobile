@@ -144,7 +144,7 @@ export const tr: Dictionary = {
   aboutTitle: "QSlice Hakkında",
   aboutVersion: "Sürüm {version}",
   aboutPrivacyTitle: "Gizlilik",
-  aboutPrivacyBody: "PDF'ler bu cihazda okunur ve taranır. Yalnızca sen Akıllı Onarımı başlattığında, gereken sayfalar şifreli bağlantıyla bulut tabanlı metin çözümleme servisine (OpenAI API) gönderilir; kalıcı olarak saklanmaz. Ödüllü reklamlar Google AdMob ile gösterilir. Desteler, denemeler ve içe aktarılan PDF'in özel bir kopyası uygulamada kalır ve deste silinince silinir. QSlice'ın hesabı ve kendi analitiği yoktur.",
+  aboutPrivacyBody: "PDF'ler bu cihazda okunur ve taranır. Yalnızca sen Akıllı Onarımı başlattığında, gereken sayfalar şifreli bağlantıyla bulut tabanlı metin çözümleme servisine (OpenAI API) gönderilir; kalıcı olarak saklanmaz. Ödüllü reklamlar Unity Ads ile gösterilir. Desteler, denemeler ve içe aktarılan PDF'in özel bir kopyası uygulamada kalır ve deste silinince silinir. QSlice'ın hesabı ve kendi analitiği yoktur.",
   aboutOfflineTitle: "Çevrimdışı çalışır",
   aboutOfflineBody: "İçe aktarma, tarama (OCR) ve test çözme internet olmadan çalışır. Yalnızca Akıllı Onarım ve reklamları bağlantı ister.",
   aboutLimitsTitle: "Sınırlamalar",
@@ -193,5 +193,4 @@ export const tr: Dictionary = {
   repairDoneEdit: "Küçük farklar kalırsa düzenle simgesinden güncelleyebilirsin.",
   repairContinueStrip: "Kalan {remaining} soru sayfasını da onar →",
   repairEditContinue: "Kalan sayfaları da Akıllı Onarım ile düzelt →",
-  adPrivacyChoices: "Reklam gizlilik tercihleri",
 };

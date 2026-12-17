@@ -24,7 +24,7 @@ Ne yapar:
 - İsteğe bağlı Akıllı Onarım ile kayan metin ve şıkları bulutta yeniden çözümletebilirsin (ilki ücretsiz, sonrakiler kısa bir reklamla).
 - Türkçe ve İngilizce arayüz.
 
-Gizlilik: PDF'ler cihazında okunur. Yalnızca Akıllı Onarımı başlatırsan ilgili sayfalar şifreli olarak bulut servisine gönderilir; kalıcı olarak saklanmaz. Ödüllü reklamlar Google AdMob ile gösterilir.
+Gizlilik: PDF'ler cihazında okunur. Yalnızca Akıllı Onarımı başlatırsan ilgili sayfalar şifreli olarak bulut servisine gönderilir; kalıcı olarak saklanmaz. Ödüllü reklamlar Unity Ads ile gösterilir.
 
 Bilmen gerekenler:
 - Uygulama hiçbir sınav içeriğiyle gelmez; yalnızca kullanma hakkın olan dosyaları içe aktar.
@@ -46,7 +46,7 @@ What it does:
 - Optional Smart Repair re-reads shifted text and options in the cloud (first one free, then with a short ad).
 - Turkish and English interface.
 
-Privacy: PDFs are read on your device. Only if you start Smart Repair are the relevant pages sent encrypted to a cloud service; they are not kept permanently. Rewarded ads are shown with Google AdMob.
+Privacy: PDFs are read on your device. Only if you start Smart Repair are the relevant pages sent encrypted to a cloud service; they are not kept permanently. Rewarded ads are shown with Unity Ads.
 
 Good to know:
 - QSlice ships with no exam content; import only files you have the right to use.
@@ -56,9 +56,9 @@ Good to know:
 - Works best with two-column Turkish exam PDFs.
 
 ## Data safety form (Play Console)
-Answers must be re-checked against Google's current AdMob data disclosure page before submitting.
+Answers must be re-checked against Unity's current Ads data disclosure page before submitting.
 - Smart Repair: "Files and docs" (page images), processed ephemerally where Play's definition allows, optional, for app functionality.
-- AdMob SDK: device or other IDs, approximate location, app interactions, diagnostics; collected and shared; for advertising, analytics and fraud prevention.
+- Unity Ads SDK: device or other IDs, approximate location, app interactions, diagnostics; collected and shared; for advertising, analytics and fraud prevention.
 - Data encrypted in transit: yes.
 - Users can request deletion: decks live only on the device; removing a deck or uninstalling deletes them.
 

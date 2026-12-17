@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "com.demrivo.qslice",
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -30,13 +30,6 @@
       "./plugins/withReleaseSigning",
       ["expo-localization", { "supportsRTL": false }],
       "./plugins/withAdsProguard",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-8744463413836415~8826632100",
-          "delayAppMeasurementInit": true
-        }
-      ],
       [
         "expo-splash-screen",
         {

@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.qsliceunityads'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.qsliceunityads"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // Official Unity Ads Android SDK. Ships its own manifest entries and R8 consumer rules.
+  implementation 'com.unity3d.ads:unity-ads:4.22.0'
+}

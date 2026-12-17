@@ -108,7 +108,7 @@ Schema versioning uses `PRAGMA user_version`; deleting a deck cascades to all it
 - **Worker:** client header check, per-IP rate limit, OpenAI `gpt-6-luna` with a strict JSON schema, nothing stored.
 - **Merge:** hand-edited questions are never overwritten; the answer changes only when the printed key says so;
   lost questions are added. The previous questions are backed up and can be restored.
-- **Access:** first repair free, then one rewarded ad per repair (Google AdMob). If no ad loads, one repair a day, but only
+- **Access:** first repair free, then one rewarded ad per repair (Unity Ads). If no ad loads, one repair a day, but only
   after a connection check (3 s limit, empty request to the Worker); offline gives nothing and says so.
   A right is consumed only after a successful repair.
 - **Layers:** `src/repair/` (rules, network, ads), `src/config/aiRepair.ts` (settings), Android builds only.

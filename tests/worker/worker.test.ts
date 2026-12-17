@@ -6,7 +6,14 @@ import type { Env } from '../../worker/src/index';
 import { MAX_OUTPUT_TOKENS, UPSTREAM_TIMEOUT_MS } from '../../worker/src/openai';
 import { MAX_BODY_BYTES, MAX_PAGES } from '../../worker/src/request';
 import { REPAIR_SCHEMA } from '../../worker/src/schema';
-import { MAX_REPAIR_PAGES, REWARDED_AD_UNIT_ID, WORKER_URL, isWorkerConfigured } from '../../src/config/aiRepair';
+import {
+  MAX_REPAIR_PAGES,
+  UNITY_GAME_ID,
+  UNITY_INTERSTITIAL_PLACEMENT_ID,
+  UNITY_REWARDED_PLACEMENT_ID,
+  WORKER_URL,
+  isWorkerConfigured,
+} from '../../src/config/aiRepair';
 
 const page = { kind: 'questions', image: '/9j/4AAQ' };
 const env = (allowed = true): Env => ({ OPENAI_API_KEY: 'test-key', RATE_LIMITER: { limit: async () => ({ success: allowed }) } });
@@ -135,12 +142,13 @@ describe('configuration', () => {
 
   it('keeps app and Worker page limits equal', () => expect(MAX_REPAIR_PAGES).toBe(MAX_PAGES));
 
-  it('declares the AdMob app of the same account as the ad unit', () => {
+  it('uses the Unity Ads ids and no AdMob plugin', () => {
     const app = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')) as { expo: { plugins: unknown[] } };
-    const ads = app.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'react-native-google-mobile-ads') as [string, { androidAppId: string }];
-    expect(ads[1].androidAppId.split('~')[0]).toBe(REWARDED_AD_UNIT_ID.split('/')[0]);
-    expect(readFileSync(join(root, 'website/public/app-ads.txt'), 'utf8').trim()).toBe(
-      'google.com, pub-8744463413836415, DIRECT, f08c47fec0942fa0',
-    );
+    expect(JSON.stringify(app.expo.plugins)).not.toContain('google-mobile-ads');
+    expect([UNITY_GAME_ID, UNITY_REWARDED_PLACEMENT_ID, UNITY_INTERSTITIAL_PLACEMENT_ID]).toEqual([
+      '800538751',
+      'BP_Rewarded_Android',
+      'BP_Interstitial_Android',
+    ]);
   });
 });

@@ -28,14 +28,13 @@ cd android
 The larger Metaspace avoids a lint out-of-memory failure in `lintVitalAnalyzeRelease`.
 
 After the build, check the merged manifest (`android/app/build/intermediates/merged_manifests/release/`) for
-`INTERNET` and the AdMob `APPLICATION_ID`. Test a rewarded ad and one repair with the minified release build.
+`INTERNET` and the Unity Ads entries. Test a rewarded ad and one repair with the minified release build.
 
-## AdMob
+## Unity Ads
 
-- `app-ads.txt` must be served from the ROOT of the developer website's domain. The site in `website/public/` is a
-  GitHub project page (`/qparse-mobile/`), so also publish the same line at
-  `https://<user>.github.io/app-ads.txt` from a `<user>.github.io` repository.
-- Create the consent message under AdMob "Privacy & messaging" (needed for the EEA, UK and Switzerland).
+- `app-ads.txt` in `website/public/` still holds the former Google line. Replace it with the line from the Unity
+  dashboard before release, if Unity requires one for the store listing.
+- No consent screen is built in yet; re-check EEA, UK and Switzerland requirements before widening distribution.
 
 Output: `android/app/build/outputs/bundle/release/app-release.aab`.
 

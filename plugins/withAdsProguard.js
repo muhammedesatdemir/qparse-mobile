@@ -1,6 +1,6 @@
 /**
  * R8 keep rules for the ads SDK, added to android/app/proguard-rules.pro on every `expo prebuild`.
- * The SDKs ship their own consumer rules; these also keep what is only reached by reflection.
+ * Unity Ads ships its own consumer rules; these keep what its WorkManager dependency reaches by reflection.
  */
 const fs = require('fs');
 const path = require('path');
@@ -8,11 +8,6 @@ const { withDangerousMod } = require('expo/config-plugins');
 
 /** Each block is added once, found again by its first line. */
 const BLOCKS = [
-  `# QSlice: Google Mobile Ads
--keep class io.invertase.googlemobileads.** { *; }
--keep class com.google.android.gms.ads.** { *; }
--keep class com.google.android.ump.** { *; }
-`,
   // The ads SDK brings WorkManager, which starts with the app and builds its Room database by reflection.
   // R8 full mode drops constructors unless a rule names them: without these the release build crashes on launch.
   `# QSlice: WorkManager, Room and App Startup

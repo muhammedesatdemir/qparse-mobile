@@ -150,7 +150,7 @@ export const en = {
   aboutTitle: "About QSlice",
   aboutVersion: "Version {version}",
   aboutPrivacyTitle: "Privacy",
-  aboutPrivacyBody: "PDFs are read and scanned on this device. Only when you start Smart Repair are the pages it needs sent over an encrypted connection to a cloud text analysis service (OpenAI API); they are not kept permanently. Rewarded ads are shown with Google AdMob. Decks, attempts and a private copy of each imported PDF stay in this app and are deleted with the deck. QSlice has no accounts and no analytics of its own.",
+  aboutPrivacyBody: "PDFs are read and scanned on this device. Only when you start Smart Repair are the pages it needs sent over an encrypted connection to a cloud text analysis service (OpenAI API); they are not kept permanently. Rewarded ads are shown with Unity Ads. Decks, attempts and a private copy of each imported PDF stay in this app and are deleted with the deck. QSlice has no accounts and no analytics of its own.",
   aboutOfflineTitle: "Works offline",
   aboutOfflineBody: "Importing, scanning (OCR) and quizzing work without an internet connection. Only Smart Repair and its ads need one.",
   aboutLimitsTitle: "Limits",
@@ -199,7 +199,6 @@ export const en = {
   repairDoneEdit: "If small differences remain, you can update them with the edit icon.",
   repairContinueStrip: "Repair the remaining question pages ({remaining}) →",
   repairEditContinue: "Fix the remaining pages with Smart Repair too →",
-  adPrivacyChoices: "Ad privacy choices",
 } as const;
 
 export type MessageKey = keyof typeof en;
